@@ -1,0 +1,9 @@
+KC Garden Planner - Sample File
+
+This is a sample text file.
+
+Example planting notes for Kansas City (USDA Zone 6b):
+- Last spring frost: around mid-April
+- First fall frost: around mid-to-late October
+- Cool-season crops (lettuce, peas, spinach): plant in March-April
+- Warm-season crops (tomatoes, peppers, squash): plant after mid-May

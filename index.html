@@ -35,6 +35,7 @@ section.step{padding:22px 0;border-bottom:1px solid var(--line)}
 .hint{color:var(--mute);font-size:14px;margin:.4em 0 0}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 input[type=number]{font:inherit;font-size:20px;font-weight:700;width:140px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+select{font:inherit;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 input:focus-visible,button:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
 .chipbtn,.seg button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .chipbtn:hover,.seg button:hover{border-color:var(--leaf)}
@@ -55,6 +56,18 @@ input[type=range]{width:100%;height:44px;accent-color:var(--leaf)}
 @media(max-width:600px){.sl{grid-template-columns:minmax(0,1fr) auto}.sl input{grid-column:1/-1;order:3}}
 .toggle{display:flex;gap:12px;align-items:center;cursor:pointer;min-height:44px;margin-top:12px}
 .toggle input{width:22px;height:22px;accent-color:var(--leaf)}
+.space-list{display:grid;gap:12px;margin-top:14px}
+.space-row{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
+.space-row-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.space-row-head b{font-size:16px}
+.space-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.space-fields label{display:grid;gap:4px;font-size:13px;font-weight:650}
+.space-fields input[type=number],.space-fields select{width:100%;min-width:0;font:inherit;font-size:16px;padding:8px}
+.space-subtotal{margin:8px 0 0;color:var(--mute);font-size:14px}
+.space-summary{margin-top:14px;padding:12px 14px;background:var(--tint);border-radius:10px}
+.space-summary p{margin:0}
+.space-error{color:var(--tom);font-size:14px;font-weight:650;margin-top:8px}
+@media(max-width:600px){.space-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .note{background:var(--tint);border-radius:10px;padding:10px 14px;font-size:14px;margin-top:12px}
 .group{margin-top:18px}
 .group h3{font-size:17px;margin-bottom:8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -136,14 +149,26 @@ footer a{color:var(--leaf)}
  <div id="inputs">
   <section class="step">
    <h2>Garden size</h2>
-   <div class="row">
+   <div class="row"><div class="seg" role="group" aria-label="Garden size input method">
+    <button type="button" data-area-mode="total">Total square feet</button><button type="button" data-area-mode="spaces">Beds and plots</button>
+   </div></div>
+   <div id="totalAreaControls">
+    <div class="row">
     <input id="sqft" type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Garden size in square feet"><span>square feet</span>
+    </div>
+    <div class="row" id="presets"></div>
+    <p class="hint">The whole growing area. A 4 × 8 ft bed is 32 square feet.</p>
    </div>
-   <div class="row" id="presets"></div>
-   <p class="hint">The whole growing area. A 4 × 8 ft bed is 32 square feet.</p>
+   <div id="spacesControls" hidden>
+    <p class="hint">Add each bed or plot. The planner combines their area into one estimate and uses each space's type for spacing.</p>
+    <div id="spaceRows" class="space-list"></div>
+    <div class="row"><button type="button" class="chipbtn" id="addSpaceBtn">Add another space</button></div>
+    <div id="spaceSummary" class="space-summary" aria-live="polite"></div>
+    <p id="spaceError" class="space-error" role="alert" hidden></p>
+   </div>
   </section>
 
-  <section class="step">
+  <section class="step" id="bedTypeStep">
    <h2>Bed type</h2>
    <div class="row"><div class="seg" role="group" aria-label="Bed type">
     <button type="button" data-bed="raised">Raised bed</button><button type="button" data-bed="ground">In-ground</button>
@@ -252,6 +277,35 @@ function makeEngine(DATA) {
   function activeItems(state) {
     const ok = new Set(CATS.flatMap(cat => offered(cat, state.natives).map(c => c.id)));
     return state.selected.filter(id => ok.has(id)).map(id => BY_ID[id]).filter(Boolean);
+  }
+
+  function spaceProfile(state) {
+    if (state.areaMode !== 'spaces') {
+      const area = Math.max(0, +state.sqft || 0);
+      const valid = area > 0 && area <= 100000;
+      return { valid, area, byBed: { raised: state.bed === 'raised' ? area : 0, ground: state.bed === 'ground' ? area : 0 },
+        message: area <= 0 ? 'Enter your garden size to start.' : area > 100000 ? 'Garden size must be 100,000 sq ft or less.' : '' };
+    }
+    const rows = Array.isArray(state.spaces) ? state.spaces : [];
+    const byBed = { raised: 0, ground: 0 };
+    let area = 0, valid = rows.length > 0;
+    for (const row of rows) {
+      const quantity = Number(row.quantity), length = Number(row.lengthFt), width = Number(row.widthFt);
+      if (!Number.isInteger(quantity) || quantity <= 0 || !Number.isFinite(length) || length <= 0 ||
+          !Number.isFinite(width) || width <= 0 || !['raised', 'ground'].includes(row.bed)) {
+        valid = false;
+        continue;
+      }
+      const rowArea = quantity * length * width;
+      if (!Number.isFinite(rowArea)) { valid = false; continue; }
+      area += rowArea;
+      byBed[row.bed] += rowArea;
+    }
+    if (area > 100000) valid = false;
+    const message = !rows.length ? 'Add a bed or plot to start.' :
+      area > 100000 ? 'Combined space must be 100,000 sq ft or less.' :
+      !valid ? 'Enter a positive quantity, length, width, and bed type for every space.' : '';
+    return { valid: valid && area > 0, area, byBed, message };
   }
 
   /* ---------- spacing for the chosen bed type ---------- */
@@ -491,7 +545,7 @@ function makeEngine(DATA) {
   }
 
   /* ---------- the whole plan ---------- */
-  function plan(state) {
+  function planSingle(state) {
     const items = activeItems(state);
     const a = analyse(state, items);
     const level = overall(a.groups);
@@ -517,6 +571,76 @@ function makeEngine(DATA) {
     return { status, months, usage, note: NOTE, usable: a.usable, items: items.map(i => i.id) };
   }
 
+  function addCounts(a, b) { return { t: a.t + b.t, g: a.g + b.g }; }
+  function poolLabel(bed) { return bed === 'ground' ? 'In-ground' : 'Raised beds'; }
+  function combinePoolMonths(poolPlans) {
+    return MONTHS.map((name, monthIndex) => {
+      const tasks = new Map();
+      for (const pool of poolPlans) for (const task of pool.plan.months[monthIndex].tasks) {
+        const key = JSON.stringify([task.type, task.title, task.date, task.crop, task.id, task.source, task.detail, task.tipSource]);
+        let combined = tasks.get(key);
+        if (!combined) {
+          combined = { ...task };
+          if (task.counts) { combined.counts = { t: 0, g: 0 }; combined.spaceEstimates = []; }
+          if (task.natives) combined.natives = [];
+          tasks.set(key, combined);
+        }
+        if (task.counts) {
+          combined.counts = addCounts(combined.counts, task.counts);
+          combined.spaceEstimates.push({ bed: pool.bed, counts: task.counts, spacing: task.spacing });
+        }
+        for (const native of task.natives || []) {
+          let combinedNative = combined.natives.find(n => n.name === native.name);
+          if (!combinedNative) {
+            combinedNative = { ...native, counts: { t: 0, g: 0 }, spaceEstimates: [] };
+            combined.natives.push(combinedNative);
+          }
+          combinedNative.counts = addCounts(combinedNative.counts, native.counts);
+          combinedNative.spaceEstimates.push({ bed: pool.bed, counts: native.counts, spacing: native.spacing });
+        }
+      }
+      return { name, tasks: [...tasks.values()] };
+    });
+  }
+
+  function plan(state) {
+    if (state.areaMode !== 'spaces') return planSingle(state);
+    const profile = spaceProfile(state);
+    if (!profile.valid) throw new Error(profile.message || 'Garden spaces are invalid.');
+    const poolPlans = Object.entries(profile.byBed)
+      .filter(([, area]) => area > 0)
+      .map(([bed, sqft]) => ({ bed, plan: planSingle({ ...state, sqft, bed, areaMode: 'total' }) }));
+    let level = 'fits';
+    for (const pool of poolPlans) if (RANK[pool.plan.status.level] > RANK[level]) level = pool.plan.status.level;
+    const status = level === 'fits' ? { level, text: 'Your plan fits your combined spaces.' } :
+      level === 'snug' ? { level, text: 'Your plan fits your combined spaces, but some crops need the closer end of the recommended spacing.' } :
+      { level, text: 'Your selected crops do not fit within one or more space types. Review the space-use estimates or remove crops.' };
+    const usage = SEASONS.map((season, seasonIndex) => ({ season, cats: CATS.map((cat, catIndex) => {
+      const typeUsage = poolPlans.map(pool => {
+        const value = pool.plan.usage[seasonIndex].cats[catIndex];
+        return { bed: pool.bed, area: value.area, needT: value.needT, needG: value.needG, level: value.level };
+      });
+      return {
+        cat,
+        area: typeUsage.reduce((sum, value) => sum + value.area, 0),
+        needT: typeUsage.reduce((sum, value) => sum + value.needT, 0),
+        needG: typeUsage.reduce((sum, value) => sum + value.needG, 0),
+        level: overall(Object.fromEntries(typeUsage.map((value, i) => [i, value]))),
+        crops: [...new Set(typeUsage.flatMap((value, i) => poolPlans[i].plan.usage[seasonIndex].cats[catIndex].crops))],
+        byType: typeUsage,
+      };
+    }) }));
+    return {
+      status,
+      months: combinePoolMonths(poolPlans),
+      usage,
+      note: NOTE,
+      usable: profile.area,
+      items: poolPlans.length ? poolPlans[0].plan.items : [],
+      spaceBreakdown: profile.byBed,
+    };
+  }
+
   function applySuggestion(state, sug) {
     const next = { ...state, selected: state.selected.filter(id => !(sug.remove || []).includes(id)) };
     if (sug.mix) next.mix = { ...sug.mix };
@@ -526,17 +650,23 @@ function makeEngine(DATA) {
   function planText(state, p) {
     const L = [];
     L.push('Kansas City Garden Plan');
-    L.push(`${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'} · ${mixText(state.mix)}`);
+    const profile = spaceProfile(state);
+    const areaText = x => (Math.round(x * 10) / 10).toString();
+    const areaLine = state.areaMode === 'spaces'
+      ? `${areaText(profile.area)} sq ft combined · ${areaText(profile.byBed.raised)} sq ft raised beds · ${areaText(profile.byBed.ground)} sq ft in-ground`
+      : `${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'}`;
+    L.push(`${areaLine} · ${mixText(state.mix)}`);
     L.push('', p.status.text, '');
     for (const m of p.months) {
       L.push(m.name.toUpperCase());
       if (!m.tasks.length) L.push('  Nothing scheduled.');
       for (const t of m.tasks) {
         let line = `  - ${t.title} (${t.date})`;
-        if (t.counts) line += ` – ${countText(t.counts)}, ${t.spacing}`;
+        if (t.spaceEstimates) line += ` – ${countText(t.counts)} total; ` + t.spaceEstimates.map(x => `${poolLabel(x.bed)}: ${countText(x.counts)}, ${x.spacing}`).join('; ');
+        else if (t.counts) line += ` – ${countText(t.counts)}, ${t.spacing}`;
         if (t.source) line += ` [${t.source}]`;
         L.push(line);
-        if (t.natives) t.natives.forEach(n => L.push(`      ${n.name}: ${countText(n.counts)}, ${n.spacing}`));
+        if (t.natives) t.natives.forEach(n => L.push(`      ${n.name}: ${n.spaceEstimates ? n.spaceEstimates.map(x => `${poolLabel(x.bed)} ${countText(x.counts)}, ${x.spacing}`).join('; ') : `${countText(n.counts)}, ${n.spacing}`}`));
       }
       L.push('');
     }
@@ -550,7 +680,7 @@ function makeEngine(DATA) {
     return `${c.g}–${c.t} plants`;
   }
 
-  return { plan, rebalance, offered, defaultSelection, spacingLabel, applySuggestion, planText, countText,
+  return { plan, rebalance, offered, defaultSelection, spacingLabel, spaceProfile, applySuggestion, planText, countText,
     BY_ID, DEFAULTS, CATS, CAT_LABEL, NOTE, SEASONS };
 }
 if (typeof module !== 'undefined') module.exports = { makeEngine };
@@ -565,23 +695,94 @@ const TYPE_TXT = { plant: 'Plant', indoor: 'Start indoors', care: 'Care', harves
 
 let state;
 function fresh() {
-  const s = { sqft: 48, bed: 'raised', mix: { veg: 60, herb: 20, flower: 20 }, natives: false, flowerMode: 'shared' };
+  const s = { sqft: 48, bed: 'raised', areaMode: 'total', spaces: [], nextSpaceId: 1,
+    mix: { veg: 60, herb: 20, flower: 20 }, natives: false, flowerMode: 'shared' };
   s.selected = E.defaultSelection(s.mix, false);
   return s;
 }
 try { const saved = JSON.parse(localStorage.getItem('kcgp-state') || 'null'); state = saved && saved.mix ? saved : fresh(); } catch (e) { state = fresh(); }
+if (!['total', 'spaces'].includes(state.areaMode)) state.areaMode = 'total';
+if (!Array.isArray(state.spaces)) state.spaces = [];
+state.nextSpaceId = Number.isInteger(state.nextSpaceId) && state.nextSpaceId > 0 ? state.nextSpaceId : 1;
+for (const space of state.spaces) {
+  if (!space.id) space.id = `space-${state.nextSpaceId++}`;
+}
 if (!state.flowerMode) {
 const cutIds = new Set(E.offered('flower', false).map(c => c.id));
 if (state.natives && state.mix.flower > 0 && !state.selected.some(id => cutIds.has(id))) state.selected.push(...E.DEFAULTS.flower);
 state.flowerMode = 'shared';
 }
 const save = () => { try { localStorage.setItem('kcgp-state', JSON.stringify(state)); } catch (e) {} };
+function newSpace() {
+  return { id: `space-${state.nextSpaceId++}`, quantity: '', lengthFt: '', widthFt: '', bed: 'raised' };
+}
 
 /* ---- presets ---- */
 $('#presets').innerHTML = [[32, '4 × 8 bed'], [48, '4 × 12 bed'], [100, '10 × 10 plot'], [200, '10 × 20 plot']]
   .map(([v, t]) => `<button type="button" class="chipbtn" data-sq="${v}">${t} · ${v}</button>`).join('');
 $('#presets').addEventListener('click', e => { const b = e.target.closest('[data-sq]'); if (!b) return; state.sqft = +b.dataset.sq; $('#sqft').value = state.sqft; update(); });
-$('#sqft').addEventListener('input', e => { const v = Math.floor(+e.target.value); state.sqft = v > 0 ? v : 0; update(false); });
+$('#sqft').addEventListener('input', e => { const v = Math.floor(+e.target.value); state.sqft = v > 0 ? v : 0; update(); });
+
+document.querySelectorAll('[data-area-mode]').forEach(button => button.addEventListener('click', () => {
+  state.areaMode = button.dataset.areaMode;
+  update();
+}));
+function renderSpaceRows() {
+  $('#spaceRows').innerHTML = state.spaces.map((space, index) => {
+    const quantity = Number(space.quantity), length = Number(space.lengthFt), width = Number(space.widthFt);
+    const area = Number.isInteger(quantity) && quantity > 0 && Number.isFinite(length) && length > 0 &&
+      Number.isFinite(width) && width > 0 && ['raised', 'ground'].includes(space.bed) ? quantity * length * width : null;
+    return `<div class="space-row" data-space-id="${esc(space.id)}">
+      <div class="space-row-head"><b>Space ${index + 1}</b><button type="button" class="btn ghost" data-remove-space="${esc(space.id)}" aria-label="Remove space ${index + 1}">Remove</button></div>
+      <div class="space-fields">
+       <label>Quantity<input type="number" min="1" step="1" inputmode="numeric" required data-space-field="quantity" data-space-id="${esc(space.id)}" value="${esc(space.quantity)}"></label>
+       <label>Length (ft)<input type="number" min="0.1" step="0.1" inputmode="decimal" required data-space-field="lengthFt" data-space-id="${esc(space.id)}" value="${esc(space.lengthFt)}"></label>
+       <label>Width (ft)<input type="number" min="0.1" step="0.1" inputmode="decimal" required data-space-field="widthFt" data-space-id="${esc(space.id)}" value="${esc(space.widthFt)}"></label>
+       <label>Type<select data-space-field="bed" data-space-id="${esc(space.id)}" aria-label="Space ${index + 1} type">
+        <option value="raised"${space.bed === 'raised' ? ' selected' : ''}>Raised bed</option>
+        <option value="ground"${space.bed === 'ground' ? ' selected' : ''}>In-ground</option>
+       </select></label>
+      </div>
+      <p class="space-subtotal">${area == null ? 'Complete dimensions to calculate this space.' : `${fmt1(area)} sq ft`}</p>
+     </div>`;
+  }).join('') || '<p class="empty">No beds or plots added yet.</p>';
+}
+function renderSpaceSummary(profile) {
+  const hasRows = state.spaces.length > 0;
+  $('#spaceSummary').innerHTML = profile.valid
+    ? `<p><b>${fmt1(profile.area)} sq ft combined</b></p><p>${fmt1(profile.byBed.raised)} sq ft raised beds · ${fmt1(profile.byBed.ground)} sq ft in-ground</p>`
+    : `<p>${hasRows ? 'Complete every space to calculate the combined area.' : 'Add a bed or plot to calculate the combined area.'}</p>`;
+  $('#spaceError').textContent = profile.valid || !profile.message ? '' : profile.message;
+  $('#spaceError').hidden = profile.valid || !profile.message;
+}
+function updateSpaceField(e) {
+  const input = e.target.closest('[data-space-field]');
+  if (!input) return;
+  const space = state.spaces.find(item => item.id === input.dataset.spaceId);
+  if (!space) return;
+  space[input.dataset.spaceField] = input.value;
+  const quantity = Number(space.quantity), length = Number(space.lengthFt), width = Number(space.widthFt);
+  const area = Number.isInteger(quantity) && quantity > 0 && Number.isFinite(length) && length > 0 &&
+    Number.isFinite(width) && width > 0 && ['raised', 'ground'].includes(space.bed) ? quantity * length * width : null;
+  const subtotal = input.closest('.space-row').querySelector('.space-subtotal');
+  subtotal.textContent = area == null ? 'Complete dimensions to calculate this space.' : `${fmt1(area)} sq ft`;
+  update();
+}
+$('#spaceRows').addEventListener('input', updateSpaceField);
+$('#spaceRows').addEventListener('change', updateSpaceField);
+$('#spaceRows').addEventListener('click', e => {
+  const button = e.target.closest('[data-remove-space]');
+  if (!button) return;
+  state.spaces = state.spaces.filter(space => space.id !== button.dataset.removeSpace);
+  renderSpaceRows();
+  update();
+});
+$('#addSpaceBtn').addEventListener('click', () => {
+  state.spaces.push(newSpace());
+  renderSpaceRows();
+  update();
+  $('#spaceRows input[data-space-field="quantity"]:last-of-type').focus();
+});
 
 /* ---- bed type ---- */
 document.querySelectorAll('[data-bed]').forEach(b => b.addEventListener('click', () => { state.bed = b.dataset.bed; update(); }));
@@ -616,16 +817,24 @@ function cropCard(it) {
   const checked = state.selected.includes(it.id) ? 'checked' : '';
   let sub;
   if (it.native) sub = `${esc(it.latin)} · blooms ${esc(it.bloom)} · ${esc(it.sun)}`;
-  else sub = it.windows.map(w => SEASON_TXT[w.season]).join(' + ') + ' · ' + esc(E.spacingLabel(it, state.bed).replace(' (square spacing assumed)', '').replace(/ · raised-bed.*/, ''));
+  else {
+    const profile = E.spaceProfile(state);
+    const spacing = state.areaMode === 'spaces'
+      ? Object.entries(profile.byBed).filter(([, area]) => area > 0)
+        .map(([bed]) => `${bed === 'ground' ? 'In-ground' : 'Raised'}: ${E.spacingLabel(it, bed).replace(' (square spacing assumed)', '')}`).join('; ')
+      : E.spacingLabel(it, state.bed).replace(' (square spacing assumed)', '').replace(/ · raised-bed.*/, '');
+    sub = it.windows.map(w => SEASON_TXT[w.season]).join(' + ') + ' · ' + esc(spacing || E.spacingLabel(it, state.bed));
+  }
   return `<label class="crop"><input type="checkbox" value="${esc(it.id)}" ${checked}><span><b>${esc(it.name)}</b><small>${sub}</small></span></label>`;
 }
 function renderChecklist() {
+  const profile = E.spaceProfile(state);
   const html = E.CATS.map(cat => {
     const items = E.offered(cat, state.natives).slice().sort((a, b) => a.name.localeCompare(b.name));
     const on = items.filter(i => state.selected.includes(i.id));
     const off = items.filter(i => !state.selected.includes(i.id));
     const label = cat === 'flower' ? 'Flowers' : LABEL[cat];
-    const area = Math.round(state.sqft * state.mix[cat] / 100 * 10) / 10;
+    const area = Math.round(profile.area * state.mix[cat] / 100 * 10) / 10;
     return `<div class="group"><h3>${label} <span>${on.length} picked · ${area} sq ft</span></h3>
       <div class="grid">${on.map(cropCard).join('') || '<p class="empty">None picked.</p>'}</div>
       <details class="more"${off.length ? '' : ' hidden'}><summary>Add more ${label.toLowerCase()} (${off.length})</summary><div class="grid">${off.map(cropCard).join('')}</div></details></div>`;
@@ -650,14 +859,20 @@ function statusHTML(p) {
 function countLine(c, spacing) { return `<span class="cnt">${esc(E.countText(c))}</span> · ${esc(spacing)}`; }
 function renderResults() {
   const p = E.plan(state);
+  const profile = E.spaceProfile(state);
   const st = $('#status'); st.className = 'status ' + p.status.level; st.innerHTML = statusHTML(p);
   const ab = $('#applyBtn'); if (ab) ab.addEventListener('click', () => { state = E.applySuggestion(state, p.status.suggestion); save(); syncInputs(); renderResults(); });
-  $('#summary').textContent = `${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'} · vegetables ${state.mix.veg}%, herbs ${state.mix.herb}%, flowers ${state.mix.flower}% · ${p.items.length} crops`;
+  const areaSummary = state.areaMode === 'spaces'
+    ? `${fmt1(profile.area)} sq ft combined · ${fmt1(profile.byBed.raised)} sq ft raised beds · ${fmt1(profile.byBed.ground)} sq ft in-ground`
+    : `${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'}`;
+  $('#summary').textContent = `${areaSummary} · vegetables ${state.mix.veg}%, herbs ${state.mix.herb}%, flowers ${state.mix.flower}% · ${p.items.length} crops`;
   $('#useTable').innerHTML = '<thead><tr><th>Season</th>' + E.CATS.map(c => `<th>${c === 'flower' ? 'Flowers' : LABEL[c]}</th>`).join('') + '</tr></thead><tbody>' +
     p.usage.map(u => `<tr><td><b>${SEASON_TXT[u.season]}</b></td>` + u.cats.map(c => {
       if (!c.crops.length) return `<td class="empty">${c.area ? 'open · ' + fmt1(c.area) + ' sq ft' : '—'}</td>`;
       const pct = c.area > 0 ? Math.min(100, c.needG / c.area * 100) : 100;
-      return `<td><span class="num">${fmt1(c.needT)}–${fmt1(c.needG)} of ${fmt1(c.area)} sq ft</span><div class="meter${c.level === 'nofit' ? ' over' : ''}"><i style="width:${pct}%"></i></div><small>${esc(c.crops.join(', '))}</small></td>`;
+      const byType = c.byType ? c.byType.filter(x => x.area > 0).map(x =>
+        `<small>${x.bed === 'ground' ? 'In-ground' : 'Raised beds'}: ${fmt1(x.needT)}–${fmt1(x.needG)} of ${fmt1(x.area)} sq ft</small>`).join('<br>') : '';
+      return `<td><span class="num">${fmt1(c.needT)}–${fmt1(c.needG)} of ${fmt1(c.area)} sq ft</span><div class="meter${c.level === 'nofit' ? ' over' : ''}"><i style="width:${pct}%"></i></div>${byType}${byType ? '<br>' : ''}<small>${esc(c.crops.join(', '))}</small></td>`;
     }).join('') + '</tr>').join('') + '</tbody>';
   $('#months').innerHTML = p.months.map(m => `<div class="month"><h3>${m.name}</h3><div>` +
     (m.tasks.length ? m.tasks.map(taskHTML).join('') : '<p class="empty">Nothing scheduled. Keep up with watering, weeding and picking.</p>') + '</div></div>').join('');
@@ -669,8 +884,14 @@ function taskHTML(t) {
   if (t.optional) h += '<span class="opt">optional</span>';
   if (t.source) h += `<span class="src" title="This date or task comes from outside the Seeder's Digest">${esc(t.source)}</span>`;
   h += '</div>';
-  if (t.counts) h += `<div class="tmeta">${countLine(t.counts, t.spacing)}${t.plantedAs ? ' · ' + esc(t.plantedAs.toLowerCase()) : ''}</div>`;
-  if (t.natives) h += '<ul class="natlist">' + t.natives.map(n => `<li><b>${esc(n.name)}</b> <i>${esc(n.latin)}</i>: ${countLine(n.counts, n.spacing)} · blooms ${esc(n.bloom)}</li>`).join('') + '</ul>';
+  if (t.spaceEstimates) h += `<div class="tmeta"><b>${countLine(t.counts, 'total across spaces')}</b><br>${t.spaceEstimates.map(x => `${esc(x.bed === 'ground' ? 'In-ground' : 'Raised beds')}: ${countLine(x.counts, x.spacing)}`).join('<br>')}${t.plantedAs ? ' · ' + esc(t.plantedAs.toLowerCase()) : ''}</div>`;
+  else if (t.counts) h += `<div class="tmeta">${countLine(t.counts, t.spacing)}${t.plantedAs ? ' · ' + esc(t.plantedAs.toLowerCase()) : ''}</div>`;
+  if (t.natives) h += '<ul class="natlist">' + t.natives.map(n => {
+    const estimates = n.spaceEstimates
+      ? n.spaceEstimates.map(x => `${esc(x.bed === 'ground' ? 'In-ground' : 'Raised beds')}: ${countLine(x.counts, x.spacing)}`).join('; ')
+      : countLine(n.counts, n.spacing);
+    return `<li><b>${esc(n.name)}</b> <i>${esc(n.latin)}</i>: ${estimates} · blooms ${esc(n.bloom)}</li>`;
+  }).join('') + '</ul>';
   if (t.detail) h += `<div class="tip">${t.type === 'plant' && t.tipSource ? 'Tip: ' : ''}${esc(t.detail)}${t.tipSource ? ` <span class="src">${esc(t.tipSource)}</span>` : ''}</div>`;
   return h + '</div>';
 }
@@ -682,35 +903,54 @@ $('#copyBtn').addEventListener('click', async () => {
 
 /* ---- views ---- */
 function show(view) {
-  const res = view === 'plan';
+  const res = view === 'plan' && E.spaceProfile(state).valid;
   $('#inputs').hidden = res; $('#results').hidden = !res; $('#bar').hidden = res;
   if (res) renderResults();
   window.scrollTo(0, 0);
 }
-$('#goBtn').addEventListener('click', () => { if (state.sqft <= 0) { $('#sqft').focus(); return; } location.hash = 'plan'; show('plan'); });
+$('#goBtn').addEventListener('click', () => {
+  const profile = E.spaceProfile(state);
+  if (!profile.valid) {
+    if (state.areaMode === 'spaces') {
+      if (!state.spaces.length) $('#addSpaceBtn').focus();
+      else $('#spaceRows input:invalid').first().focus();
+    } else $('#sqft').focus();
+    return;
+  }
+  location.hash = 'plan'; show('plan');
+});
 $('#editBtn').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); show('inputs'); });
 window.addEventListener('hashchange', () => show(location.hash === '#plan' ? 'plan' : 'inputs'));
 
 function syncInputs() {
+  const profile = E.spaceProfile(state);
   $('#sqft').value = state.sqft || '';
+  $('#totalAreaControls').hidden = state.areaMode === 'spaces';
+  $('#spacesControls').hidden = state.areaMode !== 'spaces';
+  $('#bedTypeStep').hidden = state.areaMode === 'spaces';
+  document.querySelectorAll('[data-area-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.areaMode === state.areaMode)));
   document.querySelectorAll('[data-bed]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bed === state.bed)));
-  $('#groundNote').hidden = state.bed !== 'ground';
+  $('#groundNote').hidden = state.areaMode === 'spaces' || state.bed !== 'ground';
   for (const c of E.CATS) {
     $('#s-' + c).value = state.mix[c];
-    $('#o-' + c).innerHTML = `<b>${state.mix[c]}%</b> <small>${fmt1(state.sqft * state.mix[c] / 100)} sq ft</small>`;
+    $('#o-' + c).innerHTML = `<b>${state.mix[c]}%</b> <small>${fmt1(profile.area * state.mix[c] / 100)} sq ft</small>`;
   }
   $('#mixbar').innerHTML = E.CATS.map(c => `<div class="c-${c}" style="flex-basis:${state.mix[c]}%">${state.mix[c] >= 12 ? (c === 'flower' ? 'Flowers' : LABEL[c]) + ' ' + state.mix[c] + '%' : ''}</div>`).join('');
   $('#natives').checked = state.natives;
+  renderSpaceSummary(profile);
 }
 function update(redrawList = true, fromSlider = false) {
   save(); syncInputs();
   if (redrawList) renderChecklist();
   const live = $('#live');
-  if (state.sqft <= 0) { live.className = 'pill'; live.lastElementChild.textContent = 'Enter your garden size to start.'; return; }
+  const profile = E.spaceProfile(state);
+  $('#goBtn').disabled = !profile.valid;
+  if (!profile.valid) { live.className = 'pill'; live.lastElementChild.textContent = profile.message; return; }
   const p = E.plan(state);
   live.className = 'pill ' + p.status.level;
   live.lastElementChild.textContent = { fits: 'Fits your space', snug: 'Fits at close spacing', nofit: "Doesn't fit yet" }[p.status.level];
 }
+renderSpaceRows();
 update();
 show(location.hash === '#plan' ? 'plan' : 'inputs');
 }

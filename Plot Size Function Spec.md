@@ -1,8 +1,8 @@
-# Garden Space Builder Specification
+# Plot Size Function Specification
 
 ## Status
 
-Proposed.
+Implemented. GitHub Pages deployment is pending.
 
 ## Purpose
 
@@ -41,8 +41,8 @@ require gardeners to assign crops to individual beds.
 
 Provide two clearly labeled modes:
 
-1. **Enter total area** — the current square-foot input and bed-type selection.
-2. **Build from beds & plots** — a list of measured spaces.
+1. **Total square feet** — the current square-foot input and bed-type selection.
+2. **Beds and plots** — a list of measured spaces.
 
 Keep the current total-area mode available for irregular or already-measured
 gardens. Switching modes must not silently erase the values entered in the
@@ -66,8 +66,7 @@ Show a live summary containing:
 
 - Total square feet across all rows.
 - Raised-bed and in-ground subtotals.
-- A compact breakdown of the entered spaces, including quantity and
-  dimensions.
+- Each row's quantity, dimensions, type, and calculated subtotal.
 
 For the example above, show 228 sq ft total, with 128 sq ft raised-bed area and
 100 sq ft in-ground area.
@@ -112,11 +111,12 @@ the combined garden area.
   or in-ground spacing as appropriate.
 - Combine type-specific plant estimates into the single garden-wide plan, while
   retaining the per-type breakdown in space-use details.
-- Assess fit across all non-empty type/category pools. The overall fit status
-  is the worst status among those pools; unused area in one type must not hide
-  an over-capacity result in another type.
-- Any suggested crop or mix changes must be checked against every type pool
-  before being offered.
+- Assess fit independently for each non-empty bed-type pool. The overall fit
+  status is the worst status among those pools; unused area in one type must
+  not hide an over-capacity result in another type.
+- In measured-spaces mode, report an over-capacity result and let users adjust
+  their crop selections or mix themselves. Do not offer the single-pool
+  automatic crop/mix suggestion used by total-area mode.
 
 The estimates remain area-based. The planner does not guarantee that a crop
 will fit in the physical shape of a particular bed.
@@ -130,9 +130,11 @@ will fit in the physical shape of a particular bed.
   spaces mode.
 - The combined measured area must not exceed the current 100,000 sq ft planner
   maximum.
-- Show an inline, understandable error for invalid or incomplete rows. Do not
-  silently skip invalid rows or treat them as zero area.
+- Show an inline, understandable error for invalid or incomplete measured
+  rows. Do not silently skip invalid rows or treat them as zero area.
 - Disable plan generation while the measured-space list is invalid or empty.
+- In total-area mode, preserve the current square-foot input's minimum and
+  maximum constraints and prevent plan generation for invalid area.
 - Display the calculated combined square footage using the planner's existing
   display precision.
 
@@ -163,9 +165,12 @@ will fit in the physical shape of a particular bed.
    both types are present.
 8. The result is one plan with a shared crop list; no per-bed crop assignment
    is required.
-9. Invalid dimensions, quantity, or total area prevent plan generation and
-   show an actionable validation message.
+9. Invalid or incomplete measured rows and a combined area over 100,000 sq ft
+   prevent plan generation and show an actionable validation message. Invalid
+   total-area values also prevent plan generation.
 10. Existing saved total-area planner state still loads and behaves as before.
+11. In measured-spaces mode, the fit status reflects the worst bed-type pool
+    and no total-area automatic suggestion is offered.
 
 ## Out of scope
 
@@ -174,3 +179,8 @@ will fit in the physical shape of a particular bed.
 - Non-rectangular shapes, curved beds, or area deductions for paths.
 - Units other than feet in the first version.
 - Separate crop-mix percentages for each bed or plot.
+
+## Change log
+
+- **2026-12-13:** Updated the proposed requirements to describe the implemented
+  controls, validation, per-type fit behavior, and current local `main` status.

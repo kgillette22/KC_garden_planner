@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KC Garden Planner</title>
+<style>
+/* VOICE: friendly, practical, plain words for a first-time Kansas City gardener.
+   IDEA: a seed packet and a garden notebook: inputs on the packet, a year of to-dos in the notebook.
+   PICTURE: the working tool; the mix bar shows how the bed is split; the year is a list with big hanging months.
+   COLOUR and TYPE: white ground, deep leaf green bands, tomato red accent, a little sun yellow; system sans, heavy titles.
+   LAYOUT: one calm column up to 920px; sticky status bar while editing; stacks cleanly on phones. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1a12);--ink:light-dark(#18231b,#e8efe6);--mute:light-dark(#5b6a5e,#a3b3a5);
+ --leaf:light-dark(#1f5a32,#7fcf8f);--leafbg:light-dark(#1f5a32,#173a22);--leafink:#f2f7ee;
+ --tint:light-dark(#eef5ec,#16261a);--line:light-dark(#d9e3d6,#2a3d2e);
+ --tom:light-dark(#c63b22,#ff8a6e);--sun:light-dark(#f2b417,#f2c94c);--card:light-dark(#ffffff,#132017);
+ --ok:light-dark(#1f7a3d,#7fdc95);--snug:light-dark(#8a5a00,#f2c94c);--bad:light-dark(#b3261e,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:750}
+.wrap{max-width:920px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:var(--leafbg);color:var(--leafink);padding:clamp(28px,5vw,52px) 0 clamp(24px,4vw,40px);position:relative;overflow:hidden}
+header p{margin:.6em 0 0;max-width:60ch;opacity:.92;font-size:17px}
+header svg{position:absolute;right:-20px;bottom:-8px;width:min(46vw,380px);height:auto;opacity:.95;pointer-events:none}
+header .wrap{position:relative;z-index:1}
+@media(max-width:600px){header svg{opacity:.25}}
+main{padding:28px 0 120px}
+section.step{padding:22px 0;border-bottom:1px solid var(--line)}
+.step h2{display:flex;gap:10px;align-items:baseline}
+.step h2 small{font-size:14px;font-weight:500;color:var(--mute)}
+.hint{color:var(--mute);font-size:14px;margin:.4em 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+input[type=number]{font:inherit;font-size:20px;font-weight:700;width:140px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input:focus-visible,button:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+.chipbtn,.seg button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chipbtn:hover,.seg button:hover{border-color:var(--leaf)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;padding:3px;gap:3px;background:var(--card)}
+.seg button{border:0;border-radius:999px}
+.seg button[aria-pressed=true]{background:var(--leaf);color:var(--bg);font-weight:700}
+.btn.primary{background:var(--tom);border-color:var(--tom);color:#fff;font-weight:700;padding:10px 22px}
+.btn.ghost{background:transparent}
+.mixbar{display:flex;height:46px;border-radius:12px;overflow:hidden;margin-top:16px;border:1.5px solid var(--line)}
+.mixbar div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;transition:flex-basis .25s}
+.c-veg{background:#2f7a45;color:#fff}.c-herb{background:#8fbf6a;color:#13250f}.c-flower{background:#e6799a;color:#2a0f18}
+.sliders{display:grid;gap:14px;margin-top:16px}
+.sl{display:grid;grid-template-columns:8.5em minmax(0,1fr) 7.5em;gap:12px;align-items:center}
+.sl label{font-weight:650}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl output small{color:var(--mute);font-weight:400}
+input[type=range]{width:100%;height:44px;accent-color:var(--leaf)}
+@media(max-width:600px){.sl{grid-template-columns:minmax(0,1fr) auto}.sl input{grid-column:1/-1;order:3}}
+.toggle{display:flex;gap:12px;align-items:center;cursor:pointer;min-height:44px;margin-top:12px}
+.toggle input{width:22px;height:22px;accent-color:var(--leaf)}
+.note{background:var(--tint);border-radius:10px;padding:10px 14px;font-size:14px;margin-top:12px}
+.group{margin-top:18px}
+.group h3{font-size:17px;margin-bottom:8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.group h3 span{font-size:14px;font-weight:500;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.crop{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;background:var(--card);min-height:44px}
+.crop:has(input:checked){border-color:var(--leaf);background:var(--tint)}
+.crop input{margin-top:3px;width:18px;height:18px;accent-color:var(--leaf);flex:none}
+.crop b{display:block;font-weight:650;line-height:1.25}
+.crop small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+details.more summary{cursor:pointer;color:var(--leaf);font-weight:650;margin-top:10px;min-height:44px;display:flex;align-items:center}
+.bar{position:sticky;bottom:0;background:var(--card);border-top:1.5px solid var(--line);box-shadow:0 -6px 20px rgb(0 0 0 / .06);z-index:5}
+.bar .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:15px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.fits .dot{background:var(--ok)}.snug .dot{background:var(--sun)}.nofit .dot{background:var(--bad)}
+/* results */
+.status{border-radius:14px;padding:18px 20px;margin-top:8px;border:2px solid}
+.status.fits{border-color:var(--ok)}.status.snug{border-color:var(--sun)}.status.nofit{border-color:var(--bad)}
+.status p{margin:0;font-size:19px;font-weight:700;line-height:1.35}
+.status .row{margin-top:12px}
+.summary{color:var(--mute);margin:14px 0 0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.use{margin-top:26px}
+.use table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.use th,.use td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.use th{font-weight:650;color:var(--mute)}
+.meter{height:8px;border-radius:4px;background:var(--tint);overflow:hidden;margin-top:5px;max-width:160px}
+.meter i{display:block;height:100%;background:var(--leaf)}
+.meter.over i{background:var(--bad)}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.months{margin-top:30px}
+.month{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;padding:18px 0;border-top:1.5px solid var(--line)}
+.month h3{font-size:26px;font-weight:800;color:var(--leaf);position:sticky;top:8px;align-self:start}
+@media(max-width:600px){.month{grid-template-columns:1fr;gap:8px}.month h3{position:static}}
+.task{padding:10px 0;border-bottom:1px dashed var(--line)}
+.task:last-child{border-bottom:0}
+.tline{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.ttype{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.t-plant{background:#2f7a45;color:#fff}.t-indoor{background:#f2b417;color:#2a1d00}.t-care{background:#5d8fbf;color:#fff}
+.t-harvest{background:#c63b22;color:#fff}.t-closeout{background:#7b6a58;color:#fff}.t-rest{background:var(--tint);color:var(--ink)}
+.ttitle{font-weight:650}
+.tdate{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tmeta{color:var(--mute);font-size:14px;margin-top:3px}
+.tmeta .cnt{color:var(--ink);font-weight:650}
+.src{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mute);white-space:nowrap}
+.opt{font-size:12px;font-weight:700;color:var(--tom)}
+.tip{font-size:14px;color:var(--mute);margin-top:4px}
+.natlist{margin:6px 0 0;padding-left:18px;font-size:14px}
+.empty{color:var(--mute);font-style:italic}
+.gnote{margin-top:30px;padding:16px 18px;background:var(--tint);border-radius:12px;font-size:15px}
+footer{color:var(--mute);font-size:13px;padding:20px 0 40px}
+footer a{color:var(--leaf)}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{header svg,.bar,.tools,.status .row,#editBtn{display:none!important}header{background:none;color:#000;padding:0}body{font-size:12px}.month{break-inside:avoid}.month h3{position:static}}
+</style>
+</head>
+<body>
+<header>
+ <svg viewBox="0 0 380 200" aria-hidden="true">
+  <defs><linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2f"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient></defs>
+  <rect x="20" y="150" width="350" height="50" rx="6" fill="url(#soil)"/>
+  <rect x="20" y="146" width="350" height="10" rx="4" fill="#a87b4f"/>
+  <g id="sprout"><path d="M0 0 C0 -20 0 -34 0 -46" stroke="#9fd38a" stroke-width="4" fill="none"/><path d="M0 -30 C-18 -36 -28 -50 -26 -60 C-10 -56 -2 -44 0 -30Z" fill="#7cc16a"/><path d="M0 -38 C16 -46 28 -62 26 -72 C10 -68 2 -54 0 -38Z" fill="#a6dc8c"/></g>
+  <use href="#sprout" x="70" y="148"/><use href="#sprout" x="150" y="148" transform="translate(150 148) scale(1.3) translate(-150 -148)"/>
+  <g transform="translate(250 148)"><path d="M0 0 V-90" stroke="#9fd38a" stroke-width="5"/><path d="M0 -50 C-22 -56 -30 -70 -30 -78 C-12 -74 -2 -64 0 -50Z" fill="#7cc16a"/><circle cy="-100" r="16" fill="#f2b417"/><circle cy="-100" r="7" fill="#6b4a2f"/></g>
+  <g transform="translate(325 148)"><path d="M0 0 V-62" stroke="#9fd38a" stroke-width="4"/><circle cx="-8" cy="-48" r="9" fill="#d6452b"/><circle cx="8" cy="-36" r="8" fill="#e85d3f"/><path d="M0 -62 l-10 -8 M0 -62 l10 -8" stroke="#7cc16a" stroke-width="4" stroke-linecap="round"/></g>
+ </svg>
+ <div class="wrap">
+  <h1>Kansas City Garden Planner</h1>
+  <p>Tell us your space and what you'd like to grow. You'll get a month-by-month to-do list for the year, with Kansas City planting dates.</p>
+ </div>
+</header>
+
+<main class="wrap">
+ <!-- SCREEN 1: inputs -->
+ <div id="inputs">
+  <section class="step">
+   <h2>Garden size</h2>
+   <div class="row">
+    <input id="sqft" type="number" min="1" max="100000" step="1" inputmode="numeric" aria-label="Garden size in square feet"><span>square feet</span>
+   </div>
+   <div class="row" id="presets"></div>
+   <p class="hint">The whole growing area. A 4 × 8 ft bed is 32 square feet.</p>
+  </section>
+
+  <section class="step">
+   <h2>Bed type</h2>
+   <div class="row"><div class="seg" role="group" aria-label="Bed type">
+    <button type="button" data-bed="raised">Raised bed</button><button type="button" data-bed="ground">In-ground</button>
+   </div></div>
+   <p class="note" id="groundNote" hidden>Most Kansas City Community Gardens sheets only give raised-bed spacing, so the plan uses those numbers in the ground too. Watermelon, lima beans and beets have their own in-ground spacing, and the plan uses it.</p>
+  </section>
+
+  <section class="step">
+   <h2>What you'd like to grow <small>always totals 100%</small></h2>
+   <div class="mixbar" id="mixbar" aria-hidden="true"></div>
+   <div class="sliders" id="sliders"></div>
+   <label class="toggle"><input type="checkbox" id="natives"> <span><b>Also include Missouri native flowers</b> alongside cut flowers</span></label>
+   <p class="hint">Cut flowers and native flowers share the flower allocation when both are selected.</p>
+   <p class="hint">The same mix is used for spring, summer and fall. Winter is just garlic, cleanup and rest.</p>
+  </section>
+
+  <section class="step">
+   <h2>Your crops <small>picked for you; untick or add</small></h2>
+   <div id="checklist"></div>
+  </section>
+ </div>
+
+ <!-- SCREEN 2: results -->
+ <div id="results" hidden>
+  <div class="status" id="status"></div>
+  <p class="summary" id="summary"></p>
+  <div class="tools">
+   <button class="btn" type="button" id="editBtn">← Change inputs</button>
+   <button class="btn ghost" type="button" id="copyBtn">Copy plan as text</button>
+   <span id="copyMsg" class="hint" role="status"></span>
+  </div>
+  <div class="use">
+   <h2>How your space is used</h2>
+   <p class="hint">Room needed for one plant of each crop, at generous spacing, compared with the space each group gets.</p>
+   <div class="scroll"><table id="useTable"></table></div>
+  </div>
+  <div class="months" id="months"></div>
+  <div class="gnote" id="gnote"></div>
+ </div>
+ <footer>
+  Planting dates: KCCG 2026 Seeder's Digest. Spacing and tasks: KCCG guide sheets and Raised Bed Planting Guide, MU Extension G6470, Johnny's Selected Seeds, Missouri Wildflowers Nursery, Missouri Botanical Garden native list. Data as of November 2026; dates are for the Kansas City metro only.
+ </footer>
+</main>
+
+<div class="bar" id="bar">
+ <div class="wrap">
+  <span class="pill" id="live"><span class="dot"></span><span></span></span>
+  <button class="btn primary" type="button" id="goBtn">Make my plan</button>
+ </div>
+</div>
+
+<script>
+const DATA = {"crops":[{"id":"arugula","name":"Arugula","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"04-25","season":"spring","occ":["spring"]},{"s":"08-01","e":"09-15","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/25; 8/1-8/20","calNote":null,"raised":{"tight":0.0833333333333333,"gen":0.166666666666667,"pMin":3.0,"pMax":4.0,"rMin":4.0,"rMax":6.0,"bed":"Not labeled","source":"Arugula guide sheet (kccg.org)","status":"Read","note":"Sow in rows 4-6 in apart; thin to 3-4 in apart in the row.","assumed":false,"mound":false},"ground":null,"tip":"Harvest when plants are 4 in tall. Bolts as temperatures heat up, around mid-June.","tipSource":"Arugula"},{"id":"bean-bush","name":"Bean, Bush","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-20","season":"spring","occ":["spring","summer"]},{"s":"07-25","e":"08-20","season":"fall","occ":["fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"4/15-5/20; 7/25-8/10","calNote":null,"raised":{"tight":0.25,"gen":0.333333333333333,"pMin":6.0,"pMax":6.0,"rMin":6.0,"rMax":8.0,"bed":"Raised bed","source":"Bush Beans guide sheet (kccg.org)","status":"Read","note":"Sow 3-5 in apart, thin to 6 in (thinned spacing used); rows 6-8 in apart.","assumed":false,"mound":false},"ground":null,"tip":"Harvest at 3 in or longer; pick every few days. Pole beans need a trellis or pole at least 4 ft tall.","tipSource":"Bush Beans / Pole Beans"},{"id":"bean-lima","name":"Bean, Lima","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-05","e":"05-25","season":"summer","occ":["summer"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"4/25-5/30; fall 7/25-8/10","calNote":null,"raised":{"tight":0.25,"gen":0.444444444444444,"pMin":6.0,"pMax":8.0,"rMin":null,"rMax":null,"bed":"Raised bed","source":"Lima Beans guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Seeds 6-8 in apart. Row spacing not stated; square ASSUMED.","assumed":true,"mound":false},"ground":{"tight":0.75,"gen":1.0,"pMin":6.0,"pMax":6.0,"rMin":18.0,"rMax":24.0,"bed":"Ground plots","source":"Lima Beans guide sheet (kccg.org)","status":"Read","note":"Sow seeds 3 in apart in rows 18-24 in apart, thin to 6 in (thinned spacing used).","assumed":false,"mound":false},"tip":null,"tipSource":null},{"id":"bean-pole","name":"Bean, Pole","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"05-20","season":"summer","occ":["summer"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"5/1-5/20","calNote":null,"raised":{"tight":0.25,"gen":0.333333333333333,"pMin":6.0,"pMax":6.0,"rMin":6.0,"rMax":8.0,"bed":"Raised bed","source":"Pole Beans guide sheet (kccg.org)","status":"Read","note":"Same spacing text as bush beans. Needs a trellis or pole at least 4 ft tall.","assumed":false,"mound":false},"ground":null,"tip":"Harvest at 3 in or longer; pick every few days. Pole beans need a trellis or pole at least 4 ft tall.","tipSource":"Bush Beans / Pole Beans"},{"id":"beet","name":"Beet","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"04-15","season":"spring","occ":["spring"]},{"s":"08-01","e":"08-10","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"3/15-4/15; 8/1-8/10","calNote":null,"raised":{"tight":0.25,"gen":0.444444444444444,"pMin":6.0,"pMax":8.0,"rMin":null,"rMax":null,"bed":"Raised bed","source":"Beets guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Sow 2 seed pods 3 in apart, thin to 6-8 in. Row spacing not stated; square ASSUMED. Sheet's general text says thin to 1-3 in; the 'Spacing & Depth' section was used.","assumed":true,"mound":false},"ground":{"tight":0.375,"gen":0.5,"pMin":3.0,"pMax":3.0,"rMin":18.0,"rMax":24.0,"bed":"Ground plots","source":"Beets guide sheet (kccg.org)","status":"Read","note":"Rows 18-24 in apart, thin to 3 in.","assumed":false,"mound":false},"tip":"Frost hardy; plant about 30 days before the frost-free date. Start successive plantings every 3-4 weeks until midsummer. 45-70 days to maturity.","tipSource":"Beets"},{"id":"broccoli","name":"Broccoli","cat":"veg","plantedAs":"Plants","windows":[{"s":"03-20","e":"04-10","season":"spring","occ":["spring"]},{"s":"07-25","e":"08-20","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/10-4/10","calNote":null,"raised":{"tight":1.5625,"gen":2.25,"pMin":15.0,"pMax":18.0,"rMin":15.0,"rMax":18.0,"bed":"Not labeled","source":"Broccoli guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":"Start seed indoors 5-7 weeks before the outdoor planting date. Harvest before flowering, when daytime temps reach about 80 F. Side shoots follow the main head.","tipSource":"Broccoli"},{"id":"brussels-sprouts","name":"Brussels sprouts","cat":"veg","plantedAs":"Plants","windows":[{"s":"03-20","e":"04-10","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"3/10-4/10","calNote":null,"raised":{"tight":1.5625,"gen":2.25,"pMin":15.0,"pMax":18.0,"rMin":15.0,"rMax":18.0,"bed":"Raised bed","source":"Brussels Sprouts guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":"Start seed indoors 5-7 weeks before the outdoor planting date. Harvest continues until a hard frost.","tipSource":"Brussels Sprouts"},{"id":"cabbage","name":"Cabbage","cat":"veg","plantedAs":"Plants","windows":[{"s":"03-20","e":"04-20","season":"spring","occ":["spring"]},{"s":"07-20","e":"08-20","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/20-4/20; 7/20-8/5","calNote":null,"raised":{"tight":1.5625,"gen":2.25,"pMin":15.0,"pMax":18.0,"rMin":15.0,"rMax":18.0,"bed":"Raised bed","source":"Cabbage guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":"Start seed indoors 5-7 weeks before the outdoor planting date.","tipSource":"Cabbage"},{"id":"cantaloupe","name":"Cantaloupe","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"05-20","season":"summer","occ":["summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"5/1-5/20","calNote":"Pace from Digest 'Melons'.","raised":{"tight":0.520833333333333,"gen":2.0,"pMin":15.0,"pMax":24.0,"rMin":null,"rMax":null,"bed":"Raised bed (4'x12')","source":"Cantaloupe guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Mounds 15-24 in apart, 6 seeds per mound, thin to 2-3 plants per mound. Distance between mound rows not stated; square ASSUMED. Denser than the watermelon sheet; recorded as published.","assumed":true,"mound":true},"ground":null,"tip":null,"tipSource":null},{"id":"carrot","name":"Carrot","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"04-05","season":"spring","occ":["spring"]},{"s":"07-20","e":"08-05","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/15; 7/20-8/10","calNote":null,"raised":{"tight":0.0277777777777778,"gen":0.0833333333333333,"pMin":2.0,"pMax":3.0,"rMin":2.0,"rMax":4.0,"bed":"Raised bed","source":"Carrots guide sheet (kccg.org)","status":"Read","note":"Shallow rows 2-4 in apart; thin to 2-3 in.","assumed":false,"mound":false},"ground":null,"tip":"Harvest when tops are 6-8 in tall. Can be left in the ground and pulled as needed.","tipSource":"Carrots"},{"id":"cauliflower","name":"Cauliflower","cat":"veg","plantedAs":"Plants","windows":[{"s":"03-20","e":"04-20","season":"spring","occ":["spring"]},{"s":"07-20","e":"08-05","season":"fall","occ":["fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"3/20-4/20 (no fall window on sheet)","calNote":null,"raised":{"tight":1.5625,"gen":2.25,"pMin":15.0,"pMax":18.0,"rMin":15.0,"rMax":18.0,"bed":"Raised bed","source":"Cauliflower guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":"Start seed indoors 5-7 weeks before the outdoor planting date. Goes to seed once daytime temps reach about 80 F; harvest before then.","tipSource":"Cauliflower"},{"id":"collards","name":"Collards","cat":"veg","plantedAs":"Seeds or plants","windows":[{"s":"03-15","e":"04-10","season":"spring","occ":["spring"]},{"s":"07-25","e":"08-20","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"3/15-4/10; 7/25-8/20","calNote":null,"raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":12.0,"rMax":15.0,"bed":"Raised bed","source":"Collards guide sheet (kccg.org)","status":"Read","note":"Transplants 12-15 in apart. Seeds: sow 3-4 seeds 15-18 in apart in rows 12-15 in, thin to 1 per group.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"corn","name":"Corn","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-25","e":"07-01","season":"spring","occ":["spring","summer"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"4/25-7/1","calNote":null,"raised":{"tight":1.5625,"gen":2.25,"pMin":15.0,"pMax":18.0,"rMin":15.0,"rMax":18.0,"bed":"Raised bed","source":"Corn guide sheet (kccg.org)","status":"Read","note":"Seeds in furrows 1.5 in deep.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"cucumber","name":"Cucumber","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"08-01","season":"summer","occ":["summer"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"5/5-5/30","calNote":null,"raised":{"tight":1.5,"gen":1.71428571428571,"pMin":null,"pMax":null,"rMin":null,"rMax":null,"bed":"Raised bed - KCCG 4'x12' layout (mounds)","source":"Cucumber guide sheet (kccg.org)","status":"Read","note":"2 mounds across and 7 or 8 down; 3-4 seeds per mound, thin to 2 plants per mound. Mounds 6-7 in tall, 8-10 in wide at base.","assumed":false,"mound":true},"ground":null,"tip":null,"tipSource":null},{"id":"eggplant","name":"Eggplant","cat":"veg","plantedAs":"Plants","windows":[{"s":"05-01","e":"05-25","season":"summer","occ":["summer","fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"5/10-5/25","calNote":null,"raised":{"tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"rMin":18.0,"rMax":24.0,"bed":"Raised bed","source":"Eggplant guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":"Start seed indoors 5-7 weeks before the outdoor planting date. Stake plants taller than 24 in.","tipSource":"Eggplant"},{"id":"garlic","name":"Garlic","cat":"veg","plantedAs":"Bulbs","windows":[{"s":"11-15","e":"12-15","season":"winter","occ":["spring"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"Mid-Nov to mid-Dec","calNote":"Fall planting; overwinters. Digest notes edible scapes appear in spring. Harvest timing not yet read.","raised":{"tight":0.111111111111111,"gen":0.25,"pMin":4.0,"pMax":6.0,"rMin":null,"rMax":null,"bed":"Not labeled (raised beds recommended)","source":"Garlic guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Cloves 4-6 in apart, 2-3 in deep. Bed is occupied mid-Nov to mid-June. Row spacing not stated; square ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":"Plant mid-Nov to mid-Dec. Mulch with 4 in of straw after a hard freeze. Sprouts in April: fertilize then and every 2 weeks. Cut scapes when they appear. Stop watering 2 weeks before harvest. Harvest around mid-June. Bed is tied up through early summer.","tipSource":"Garlic"},{"id":"kale","name":"Kale","cat":"veg","plantedAs":"Seeds or plants","windows":[{"s":"03-20","e":"04-05","season":"spring","occ":["spring"]},{"s":"07-25","e":"08-20","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"3/20-4/5; 7/25-8/20","calNote":null,"raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":12.0,"rMax":15.0,"bed":"Raised bed","source":"Kale guide sheet (kccg.org)","status":"Read","note":"Transplants. Seeds: rows 15-18 in apart, thin to 12-15 in.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"kohlrabi","name":"Kohlrabi","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-25","e":"04-15","season":"spring","occ":["spring"]},{"s":"07-25","e":"08-15","season":"fall","occ":["fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":0.25,"gen":0.5625,"pMin":6.0,"pMax":9.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"No guide sheet; raised-bed list used. Square spacing assumed.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"lettuce-head","name":"Lettuce, head","cat":"veg","plantedAs":"Seeds or plants","windows":[{"s":"03-15","e":"04-20","season":"spring","occ":["spring"]},{"s":"08-01","e":"09-15","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/20; 8/1-8/20","calNote":null,"raised":{"tight":0.694444444444444,"gen":1.0,"pMin":10.0,"pMax":12.0,"rMin":10.0,"rMax":12.0,"bed":"Raised bed","source":"Lettuce guide sheet (kccg.org)","status":"Read","note":"","assumed":false,"mound":false},"ground":null,"tip":"Harvest outer leaves at 4 in or longer. Bolts and turns bitter in hot months.","tipSource":"Lettuce"},{"id":"lettuce-leaf","name":"Lettuce, leaf","cat":"veg","plantedAs":"Seeds or plants","windows":[{"s":"03-15","e":"05-10","season":"spring","occ":["spring"]},{"s":"08-01","e":"09-15","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/20; 8/1-8/20 (one sheet covers all lettuce)","calNote":null,"raised":{"tight":0.0555555555555556,"gen":0.125,"pMin":2.0,"pMax":3.0,"rMin":4.0,"rMax":6.0,"bed":"Raised bed","source":"Lettuce guide sheet (kccg.org)","status":"Read","note":"Sow in rows 4-6 in apart, thin to 2-3 in apart.","assumed":false,"mound":false},"ground":null,"tip":"Harvest outer leaves at 4 in or longer. Bolts and turns bitter in hot months.","tipSource":"Lettuce"},{"id":"mustard-greens","name":"Mustard greens","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"05-01","season":"spring","occ":["spring"]},{"s":"08-01","e":"08-30","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Matches guide sheet","guideWindow":"3/15-5/1; 8/1-8/30","calNote":null,"raised":{"tight":0.25,"gen":1.0,"pMin":6.0,"pMax":18.0,"rMin":6.0,"rMax":8.0,"bed":"Not labeled","source":"Mustard guide sheet (kccg.org)","status":"Read","note":"Rows 6-8 in apart; thin to 6 in for small varieties, up to 18 in for large ones. Plant every 2 weeks for continuous harvest.","assumed":false,"mound":false},"ground":null,"tip":"Plant every 2 weeks for continuous harvest. Bolts in hot summer temperatures.","tipSource":"Mustard"},{"id":"okra","name":"Okra","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"05-25","season":"summer","occ":["summer","fall"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"5/1-5/25","calNote":null,"raised":{"tight":1.0,"gen":1.5,"pMin":12.0,"pMax":12.0,"rMin":12.0,"rMax":18.0,"bed":"Raised bed","source":"Okra guide sheet (kccg.org)","status":"Read","note":"Seeds 10-12 in apart in rows 12-18 in apart, thin to 12 in.","assumed":false,"mound":false},"ground":null,"tip":"Harvest pods every 3-4 days at 1.5-3 in; pods over 5 in turn hard and stringy.","tipSource":"Okra"},{"id":"onion-bulb","name":"Onion, bulb","cat":"veg","plantedAs":"Sets or plants","windows":[{"s":"03-15","e":"04-15","season":"spring","occ":["spring","summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"3/15-4/15 (sets and plants)","calNote":null,"raised":{"tight":0.111111111111111,"gen":0.25,"pMin":4.0,"pMax":6.0,"rMin":4.0,"rMax":6.0,"bed":"Not labeled (raised beds 'ideal')","source":"Onion guide sheet (kccg.org)","status":"Read","note":"Plants 1 in deep, 4-6 in apart in rows 4-6 in apart.","assumed":false,"mound":false},"ground":null,"tip":"Plant sets and plants 3/15-4/15. Green onions: harvest when shoots reach 5-6 in. Bulb onions: after tops fold over, leave 10 more days, pull, dry in sun 1-2 days, then cure 1-2 weeks in a warm dry place.","tipSource":"Onion"},{"id":"onion-green","name":"Onion, green","cat":"veg","plantedAs":"Sets","windows":[{"s":"03-01","e":"09-15","season":"spring","occ":["spring"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/15 (sheet window for sets)","calNote":"Very long window.","raised":{"tight":0.0277777777777778,"gen":0.0625,"pMin":2.0,"pMax":3.0,"rMin":null,"rMax":null,"bed":"Not labeled (raised beds 'ideal')","source":"Onion guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Sheet says sets go 'in rows spaced 2-3 in apart'; wording is unclear whether that is in-row or between rows. Treated as in-row; row spacing not stated, square ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":"Plant sets and plants 3/15-4/15. Green onions: harvest when shoots reach 5-6 in. Bulb onions: after tops fold over, leave 10 more days, pull, dry in sun 1-2 days, then cure 1-2 weeks in a warm dry place.","tipSource":"Onion"},{"id":"peanut","name":"Peanut","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-25","e":"05-10","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"4/25-5/10","calNote":null,"raised":{"tight":1.0,"gen":1.5,"pMin":12.0,"pMax":12.0,"rMin":12.0,"rMax":18.0,"bed":"Raised bed","source":"Peanuts guide sheet (kccg.org)","status":"Read","note":"12 in apart in rows 12-18 in apart.","assumed":false,"mound":false},"ground":null,"tip":"About 110 days; ready around mid-September in KC. Can stay in the ground until after the first mild frost. Dry the pulled plant 1-2 weeks.","tipSource":"Peanuts"},{"id":"pea-green","name":"Pea, green (snap/snow/English)","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"04-10","season":"spring","occ":["spring"]},{"s":"08-01","e":"08-10","season":"fall","occ":["fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/10; 7/25-8/5","calNote":"Fall window is for short-vine varieties. Pace from Digest 'Sugar Snap Peas'.","raised":{"tight":0.0625,"gen":0.166666666666667,"pMin":3.0,"pMax":4.0,"rMin":3.0,"rMax":6.0,"bed":"Raised bed","source":"Green Peas guide sheet (kccg.org)","status":"Read","note":"Seeds 3-4 in apart in rows 3-6 in apart; thin to 4 in.","assumed":false,"mound":false},"ground":null,"tip":"Spring peas dry out as temperatures heat up, around mid-June; harvest before then. Snap peas ready at 1.5-2 in pods.","tipSource":"Green Peas"},{"id":"pea-southern","name":"Pea, southern","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-25","e":"05-15","season":"spring","occ":["spring","summer"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"5/1-5/31","calNote":null,"raised":{"tight":0.333333333333333,"gen":0.5,"pMin":2.0,"pMax":3.0,"rMin":24.0,"rMax":24.0,"bed":"Not labeled","source":"Southern Peas guide sheet (kccg.org)","status":"Read","note":"Seeds 2-3 in apart in rows 24 in apart. Sheet warns about thinning to 'the proper spacing' but gives no number, so area per plant is probably understated.","assumed":false,"mound":false},"ground":null,"tip":"Ready about 55 days from sowing; pick when pods are well filled and straw, silver or purple.","tipSource":"Southern Peas"},{"id":"pepper","name":"Pepper","cat":"veg","plantedAs":"Plants","windows":[{"s":"05-01","e":"05-30","season":"summer","occ":["summer","fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"5/1-5/30","calNote":null,"raised":{"tight":1.36111111111111,"gen":1.77777777777778,"pMin":14.0,"pMax":16.0,"rMin":14.0,"rMax":16.0,"bed":"Raised bed","source":"Peppers guide sheet (kccg.org)","status":"Read","note":"Transplants.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"potato","name":"Potato","cat":"veg","plantedAs":"Seed potatoes","windows":[{"s":"03-15","e":"04-10","season":"spring","occ":["spring","summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/10-4/10","calNote":null,"raised":{"tight":0.5625,"gen":1.0,"pMin":9.0,"pMax":12.0,"rMin":null,"rMax":null,"bed":"Not labeled","source":"Potato guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Holes 9-12 in apart and 5-6 in deep. Row spacing not stated; square ASSUMED. Soil is mounded around stems as plants grow.","assumed":true,"mound":false},"ground":null,"tip":"Plant 3/10-4/10. Cut seed potato into about 4 pieces, dry 24 hours. Mound soil around stems when plants are 3-4 in tall, repeat 2-3 times. Harvest when plants die back.","tipSource":"Potato"},{"id":"pumpkin","name":"Pumpkin","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"06-10","season":"summer","occ":["summer","fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"5/15-5/25","calNote":null,"raised":{"tight":8.0,"gen":12.0,"pMin":null,"pMax":null,"rMin":null,"rMax":null,"bed":"Raised bed (4'x12') - KCCG recommends a ground plot","source":"Pumpkins guide sheet (kccg.org)","status":"Read","note":"2-3 mounds per 4'x12' bed, 3-4 seeds per mound, thin to 2 sprouts per mound. Sheet says KCCG recommends a ground plot but gives no ground-plot spacing.","assumed":false,"mound":true},"ground":null,"tip":"Harvest before nights dip into the 20s. Sheet recommends a ground plot over a raised bed.","tipSource":"Pumpkins"},{"id":"radish","name":"Radish","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"05-01","season":"spring","occ":["spring"]},{"s":"08-01","e":"09-01","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-5/1; 8/1-8/25","calNote":null,"raised":{"tight":0.0416666666666667,"gen":0.111111111111111,"pMin":3.0,"pMax":4.0,"rMin":2.0,"rMax":4.0,"bed":"Raised bed","source":"Radish guide sheet (kccg.org)","status":"Read","note":"Sow 2-3 in apart in rows 2-4 in apart, thin to 3-4 in.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"spinach","name":"Spinach","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-20","e":"04-20","season":"spring","occ":["spring"]},{"s":"08-01","e":"09-01","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"3/20-4/20; 8/1-8/20","calNote":null,"raised":{"tight":0.166666666666667,"gen":0.333333333333333,"pMin":6.0,"pMax":8.0,"rMin":4.0,"rMax":6.0,"bed":"Raised bed","source":"Spinach guide sheet (kccg.org)","status":"Read","note":"Sow in rows 4-6 in apart, thin to 6-8 in apart in the row.","assumed":false,"mound":false},"ground":null,"tip":"Bolts when temperatures rise in mid-June.","tipSource":"Spinach"},{"id":"squash-summer","name":"Squash, summer","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-25","e":"08-01","season":"spring","occ":["spring","summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"4/25-5/30","calNote":"Pace from Digest 'Squash'.","raised":{"tight":1.5,"gen":1.71428571428571,"pMin":null,"pMax":null,"rMin":null,"rMax":null,"bed":"Raised bed - KCCG 4'x12' layout (mounds)","source":"Summer Squash guide sheet (kccg.org)","status":"Read","note":"2 mounds across and 7-8 down; 3-4 seeds per mound, thin to 2. (The sheet's wording says 'winter squash' here; assumed to be a typo.)","assumed":false,"mound":true},"ground":null,"tip":"Summer squash: harvest at 6-7 in. Winter squash: harvest when solid color and shell is hard.","tipSource":"Summer Squash / Winter Squash"},{"id":"squash-winter","name":"Squash, winter","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-25","e":"05-30","season":"spring","occ":["spring","summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Matches guide sheet","guideWindow":"4/25-5/30","calNote":"Pace from Digest 'Squash'.","raised":{"tight":1.5,"gen":1.71428571428571,"pMin":null,"pMax":null,"rMin":null,"rMax":null,"bed":"Raised bed - KCCG 4'x12' layout (mounds)","source":"Winter Squash guide sheet (kccg.org)","status":"Read","note":"2 mounds across and 7-8 down; 3-4 seeds per mound, thin to 2.","assumed":false,"mound":true},"ground":null,"tip":"Summer squash: harvest at 6-7 in. Winter squash: harvest when solid color and shell is hard.","tipSource":"Summer Squash / Winter Squash"},{"id":"sweet-potato","name":"Sweet potato","cat":"veg","plantedAs":"Plants","windows":[{"s":"05-10","e":"06-10","season":"summer","occ":["summer","fall"]}],"pace":"Slowest (15-20 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"Mid-May to mid-June","calNote":"Digest: order slips Mar 23 - Apr 30.","raised":{"tight":1.0,"gen":2.25,"pMin":12.0,"pMax":18.0,"rMin":null,"rMax":null,"bed":"Not labeled (raised beds 'ideal')","source":"Sweet Potato guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Holes 12-18 in apart and 8 in deep; closer spacing gives more, smaller sweet potatoes. Row spacing not stated; square ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":"Plant mid-May to mid-June. Stop watering 1-2 weeks before harvest. Harvest mid-September to early October, before first frost.","tipSource":"Sweet Potato"},{"id":"swiss-chard","name":"Swiss chard","cat":"veg","plantedAs":"Seeds","windows":[{"s":"04-01","e":"09-01","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"3/15-4/15; 7/20-8/10","calNote":null,"raised":{"tight":0.0625,"gen":0.25,"pMin":3.0,"pMax":6.0,"rMin":null,"rMax":null,"bed":"Not labeled","source":"Swiss Chard guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Thin to 3-6 in apart. Row spacing not stated; square ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":"Succession-plant until late summer for continuous greens; can be seeded from spring to early fall.","tipSource":"Swiss Chard"},{"id":"tatsoi","name":"Tatsoi","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-15","e":"05-01","season":"spring","occ":["spring"]},{"s":"08-01","e":"08-30","season":"fall","occ":["fall"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"3/15-5/1; 8/1-8/30","calNote":null,"raised":{"tight":0.166666666666667,"gen":0.416666666666667,"pMin":3.0,"pMax":5.0,"rMin":8.0,"rMax":12.0,"bed":"Raised bed","source":"Tatsoi guide sheet (kccg.org)","status":"Read","note":"Sow in rows 8-12 in apart, thin to 3-5 in.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"tomato","name":"Tomato","cat":"veg","plantedAs":"Plants","windows":[{"s":"05-01","e":"05-25","season":"summer","occ":["summer","fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"5/1 - 5/20 (Tomato guide sheet)","calNote":null,"raised":{"tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"rMin":18.0,"rMax":24.0,"bed":"Raised bed","source":"Tomato guide sheet (kccg.org)","status":"Read","note":"Sheet labels its planting guidance 'for raised beds'. Square-grid math: plant spacing x row spacing / 144.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"turnip","name":"Turnip","cat":"veg","plantedAs":"Seeds","windows":[{"s":"03-20","e":"05-01","season":"spring","occ":["spring"]},{"s":"07-20","e":"08-15","season":"fall","occ":["fall"]}],"pace":null,"flag":"Matches guide sheet","guideWindow":"3/20-5/1; 7/20-8/15","calNote":null,"raised":{"tight":0.0555555555555556,"gen":0.125,"pMin":2.0,"pMax":3.0,"rMin":4.0,"rMax":6.0,"bed":"Raised bed","source":"Turnips guide sheet (kccg.org)","status":"Read","note":"Sow in rows 4-6 in apart, thin to 2-3 in.","assumed":false,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"watermelon","name":"Watermelon","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"05-20","season":"summer","occ":["summer"]}],"pace":"Slow (7-12 wks to harvest)","flag":"Differs from guide sheet - Digest used","guideWindow":"5/5 - 5/20 (Watermelon guide sheet)","calNote":"Pace from Digest 'Melons'.","raised":{"tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"rMin":null,"rMax":null,"bed":"Raised bed","source":"Watermelon guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Sow 1-2 seeds 18-24 in apart, thin to best 1. Row spacing not stated; square ASSUMED. Sheet says vines 'require considerable space'.","assumed":true,"mound":false},"ground":{"tight":5.33333333333333,"gen":5.33333333333333,"pMin":48.0,"pMax":48.0,"rMin":null,"rMax":null,"bed":"In-ground (ground plots)","source":"Watermelon guide sheet (kccg.org)","status":"Read (row spacing assumed)","note":"Hills 4 ft apart, 6-7 seeds per hill, thin to best 3. Distance between rows of hills not stated; 4 ft both ways ASSUMED.","assumed":true,"mound":false},"tip":null,"tipSource":null},{"id":"cotton","name":"Cotton","cat":"veg","plantedAs":"Seeds","windows":[{"s":"05-01","e":"05-20","season":"summer","occ":["summer","fall"]}],"pace":null,"flag":"Differs from guide sheet - Digest used","guideWindow":"5/5-5/15","calNote":"Digest: start indoors by Apr 1, transplant about May 12-15.","raised":{"tight":0.666666666666667,"gen":1.25,"pMin":12.0,"pMax":15.0,"rMin":8.0,"rMax":12.0,"bed":"Raised bed","source":"Cotton guide sheet (kccg.org)","status":"Read","note":"Rows 8-12 in apart; thin to 12-15 in in the row.","assumed":false,"mound":false},"ground":null,"tip":"Start indoors in a 4 in pot by April 1, transplant outdoors about May 12-15. 165-180 days; bolls open in late fall.","tipSource":"Cotton"},{"id":"basil","name":"Basil","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"05-01","e":"05-20","season":"summer","occ":["summer","fall"]}],"pace":"Slow (7-12 wks to harvest)","flag":null,"guideWindow":null,"calNote":"Annual.","raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"chives","name":"Chives","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"03-15","e":"05-01","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Perennial.","raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"cilantro-coriander","name":"Cilantro / coriander","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"03-20","e":"04-15","season":"spring","occ":["spring"]},{"s":"08-15","e":"09-15","season":"fall","occ":["fall"]}],"pace":"Fast (3-5 wks to harvest)","flag":null,"guideWindow":null,"calNote":"Annual.","raised":{"tight":0.25,"gen":0.444444444444444,"pMin":6.0,"pMax":8.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"dill","name":"Dill","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"04-20","e":"05-15","season":"spring","occ":["spring","summer"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":0.444444444444444,"gen":1.0,"pMin":8.0,"pMax":12.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"french-sorrel","name":"French sorrel","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"03-25","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Perennial.","raised":{"tight":0.666666666666667,"gen":1.0,"pMin":8.0,"pMax":8.0,"rMin":12.0,"rMax":18.0,"bed":"Not labeled (production rows)","source":"Johnny's Selected Seeds Growers Library - sorrel (johnnyseeds.com)","status":"Read","note":"Thin to 8 in in rows 12-18 in apart. Hardy perennial; plants spread and can be divided. For baby leaf, rows only need to be 2 in apart, but that is not computed here.","assumed":false,"mound":false},"ground":null,"tip":"Direct-seed from midspring through midsummer; for transplants, subtract about 14 days from days to maturity. Hardy perennial: plants spread and can be divided, about every 2 years. Cool-weather crop. Days to maturity not stated.","tipSource":"Johnny's Selected Seeds Growers Library - sorrel"},{"id":"oregano","name":"Oregano","cat":"herb","plantedAs":"Plants","windows":[{"s":"04-20","e":"05-31","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Perennial.","raised":{"tight":1.0,"gen":2.25,"pMin":12.0,"pMax":18.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"parsley","name":"Parsley","cat":"herb","plantedAs":"Seeds or plants","windows":[{"s":"03-20","e":"04-20","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Biennial per Digest.","raised":{"tight":0.25,"gen":1.0,"pMin":6.0,"pMax":12.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"rosemary","name":"Rosemary","cat":"herb","plantedAs":"Plants","windows":[{"s":"03-20","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Digest: tender perennial, usually does not survive KC winters. Decision: the tool treats it as an annual; overwintering (mulch or move to a container) is an optional to-do.","raised":{"tight":1.0,"gen":2.5,"pMin":8.0,"pMax":10.0,"rMin":18.0,"rMax":36.0,"bed":"Not labeled (production rows)","source":"Johnny's Selected Seeds Growers Library - rosemary (johnnyseeds.com)","status":"Read","note":"USED BY THE TOOL (decision: rosemary is treated as an annual). In-row 8-10 in when grown as an annual; rows 18-36 in. Commercial grower guidance, so row spacing is wider than a raised bed needs. MU Extension says rosemary is not winter-hardy outdoors.","assumed":false,"mound":false},"ground":null,"tip":"Start seed in flats 10-12 weeks before the last frost (flats 55-60 F until germination; 14-21 days at 65-70 F). Transplant after the last frost. Stem tips harvestable about 80-100 days from planting. Hardy in zones 6-10 per the seed company, which says it may overwinter in colder climates if mulched or dug up and moved to containers in a protected structure; KCCG Digest says it usually does not survive KC winters. Full sun; light, well-drained soil; 18-60 in tall. Stem tips 80-100 days from planting, bunching 120-180 days. To dry, hang small bunches out of direct sunlight.","tipSource":"Johnny's Selected Seeds Growers Library - rosemary"},{"id":"sage","name":"Sage","cat":"herb","plantedAs":"Plants","windows":[{"s":"03-15","e":"05-01","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Perennial.","raised":{"tight":1.0,"gen":2.25,"pMin":12.0,"pMax":18.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"savory","name":"Savory","cat":"herb","plantedAs":"Plants","windows":[{"s":"04-15","e":"05-30","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":1.0,"gen":1.0,"pMin":8.0,"pMax":8.0,"rMin":18.0,"rMax":18.0,"bed":"Not labeled (production rows)","source":"Johnny's Selected Seeds Growers Library - summer savory (johnnyseeds.com)","status":"Read","note":"Direct seeded: thin to 8 in apart in rows 18 in apart; transplants also 8 in apart. Commercial grower guidance, so the 18 in row spacing is for production rows and is wider than a raised bed needs.","assumed":false,"mound":false},"ground":null,"tip":"Direct sow after the last frost, 1-2 seeds per inch, shallowly (light is needed to germinate); germinates in 7-14 days at 65-70 F. For transplants, start indoors in early spring, move to individual containers at 4 true leaves, and plant out after the last frost. Full sun; medium-rich, sandy soil; plants 5-7 in tall; annual. Keep soil moist until germination and keep young seedlings well watered. Harvest: cut for fresh use once established; whole plants can be cut at the flower-bud stage; to dry, hang in a warm, dark, well-ventilated place. Days to maturity not stated.","tipSource":"Johnny's Selected Seeds Growers Library"},{"id":"thyme","name":"Thyme","cat":"herb","plantedAs":"Plants","windows":[{"s":"04-20","e":"05-31","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Perennial.","raised":{"tight":0.25,"gen":0.444444444444444,"pMin":6.0,"pMax":8.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"cosmos","name":"Cosmos","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Cut flower per Digest variety notes.","raised":{"tight":0.694444444444444,"gen":1.0,"pMin":10.0,"pMax":12.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"daisy-perennial","name":"Daisy (perennial)","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-01","e":"06-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"dames-rocket","name":"Dames rocket","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-01","e":"06-15","season":"spring","occ":["spring","summer","fall"]},{"s":"08-01","e":"08-15","season":"fall","occ":["fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":1.0,"gen":2.25,"pMin":12.0,"pMax":18.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"four-oclocks","name":"Four o'clocks","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":null,"raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"marigold","name":"Marigold","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Digest variety note: 'Safari Mix' can be started indoors 6-8 weeks before last frost (about Mar 20-30).","raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"nasturtium","name":"Nasturtium","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Digest: struggles in summer heat; afternoon shade suggested.","raised":{"tight":0.444444444444444,"gen":1.0,"pMin":8.0,"pMax":12.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"sunflower","name":"Sunflower","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Cut-flower varieties noted in Digest.","raised":{"tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null},{"id":"zinnia","name":"Zinnia","cat":"flower","plantedAs":"Seeds","windows":[{"s":"04-15","e":"05-15","season":"spring","occ":["spring","summer","fall"]}],"pace":null,"flag":null,"guideWindow":null,"calNote":"Cut flower per Digest variety notes.","raised":{"tight":1.0,"gen":1.5625,"pMin":12.0,"pMax":15.0,"rMin":null,"rMax":null,"bed":"Raised bed (one distance per crop)","source":"KCCG Raised Bed Planting Guide (kccg.org)","status":"Read (row spacing assumed)","note":"Guide gives one distance (between rows); in-row spacing assumed equal, so square spacing ASSUMED.","assumed":true,"mound":false},"ground":null,"tip":null,"tipSource":null}],"natives":[{"id":"n-whorled-milkweed","latin":"Asclepias verticillata","name":"Whorled milkweed","tight":0.694444444444444,"gen":2.77777777777778,"pMin":10.0,"pMax":20.0,"hMin":12.0,"hMax":36.0,"bloom":"May-September","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Bees, butterflies, moths, beneficial wasps; monarch host plant; deer and drought tolerant","seed":"Seed treatment and sowing time not stated","url":"https://mowildflowers.net/asclepias-verticillata--whorled-milkweed-/"},{"id":"n-false-indigo","latin":"Baptisia alba","name":"False indigo","tight":4.0,"gen":16.0,"pMin":24.0,"pMax":48.0,"hMin":24.0,"hMax":48.0,"bloom":"June-July","sun":"Full sun","moisture":"Average","uses":"Bees, butterflies; deer resistant; suggested for a native grass screen or border","seed":"Scarify with sandpaper or soak in warm water overnight; germinates in 1-2 weeks; otherwise sow outdoors November-January","url":"https://mowildflowers.net/baptisia-alba-white--wild-indigo-/"},{"id":"n-lanceleaf-coreopsis","latin":"Coreopsis lanceolata","name":"Lanceleaf coreopsis","tight":1.0,"gen":4.0,"pMin":12.0,"pMax":24.0,"hMin":16.0,"hMax":24.0,"bloom":"May-June","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Bees, butterflies, pollinators; drought tolerant; deer resistant; nurse crop for prairie and glade restoration","seed":"Germinates without stratification, but 4 weeks cold-moist stratification improves success; sow outdoors November-February","url":"https://mowildflowers.net/coreopsis-lanceolata--lanceleaf-coreopsis-/"},{"id":"n-plains-coreopsis","latin":"Coreopsis tinctoria","name":"Plains coreopsis","tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"hMin":24.0,"hMax":36.0,"bloom":"July-August","sun":"Full sun","moisture":"Dry to average","uses":"Showy flowers; bees, butterflies; deer resistant","seed":"Treatment not stated; sow fall through spring","url":"https://mowildflowers.net/coreopsis-tinctoria-plains-coreopsis-/"},{"id":"n-purple-prairie-clover","latin":"Dalea purpurea","name":"Purple prairie clover","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":18.0,"hMax":24.0,"bloom":"June-July","sun":"Full sun","moisture":"Dry to average","uses":"Drought tolerant; bees and butterflies; page calls it one of Missouri's best plants for pollinators","seed":"Sow outdoors November to late January; soak in very hot water 24 hours (optionally pulse in a blender first) to encourage germination","url":"https://mowildflowers.net/dalea-purpurea--purple-prairie-clover-/"},{"id":"n-rose-verbena","latin":"Glandularia canadensis","name":"Rose verbena","tight":2.25,"gen":9.0,"pMin":18.0,"pMax":36.0,"hMin":10.0,"hMax":12.0,"bloom":"March-November","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Groundcover; bees, butterflies, hummingbirds; drought tolerant; deer resistant","seed":"Fresh seed sown June-July usually germinates within 20 days if kept moist; otherwise sow outdoors by February or stratify at least 4 weeks; loses viability after about a year of dry room-temperature storage","url":"https://mowildflowers.net/glandularia-canadensis-rose-verbena-1/"},{"id":"n-gum-plant","latin":"Grindelia lanceolata","name":"Gum plant","tight":1.0,"gen":4.0,"pMin":12.0,"pMax":24.0,"hMin":24.0,"hMax":36.0,"bloom":"August-October","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Pollinators; seed-eating birds; drought tolerant; deer resistant; historically medicinal","seed":"Germinates without much treatment; a couple of weeks of cold stratification helps dormant seed; sowing time not stated","url":"https://mowildflowers.net/grindelia-lanceolata-narrowleaf-gumweed/"},{"id":"n-fewleaf-sunflower","latin":"Helianthus occidentalis","name":"Fewleaf sunflower","tight":1.0,"gen":2.77777777777778,"pMin":12.0,"pMax":20.0,"hMin":30.0,"hMax":40.0,"bloom":"July-August","sun":"Full sun","moisture":"Dry to average","uses":"Cut flowers; bees, butterflies, birds; erosion control; grows in poor, very dry soil","seed":"Sow outdoors November-January, or cold-moist stratify at least 4 weeks","url":"https://mowildflowers.net/helianthus-occidentalis-western-sunflower-1/"},{"id":"n-bottlebrush-blazing-star","latin":"Liatris mucronata","name":"Bottlebrush blazing star","tight":1.0,"gen":2.25,"pMin":12.0,"pMax":18.0,"hMin":18.0,"hMax":30.0,"bloom":"July-August","sun":"Full sun","moisture":"Dry","uses":"Drought tolerant; bees and butterflies. Cut flowers not stated","seed":"Sow outdoors by end of January, or cold-moist stratify 30-50 days","url":"https://mowildflowers.net/liatris-mucronata-bottlebrush-blazing-star-1/"},{"id":"n-american-agave","latin":"Manfreda virginica","name":"American agave","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":6.0,"hMax":60.0,"bloom":"June-July","sun":"Full sun to medium shade","moisture":"Dry to average","uses":"Container gardens; drought tolerant; pollinated mainly by sphinx moths, also hummingbirds and bumblebees","seed":"Stratify at least 30 days (very good results); one June sowing without stratification also germinated","url":"https://mowildflowers.net/manfreda-virginica-false-aloe-1/"},{"id":"n-lead-plant","latin":"Amorpha canescens","name":"Lead plant","tight":4.0,"gen":9.0,"pMin":24.0,"pMax":36.0,"hMin":36.0,"hMax":48.0,"bloom":"June","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Ornamental shrub; bees, butterflies, beetles; nitrogen fixer; medicinal","seed":"Treatment and sowing time not stated","url":"https://mowildflowers.net/amorpha-canescens-lead-plant-1/"},{"id":"n-blue-false-indigo","latin":"Baptisia australis","name":"Blue false indigo","tight":4.0,"gen":9.0,"pMin":24.0,"pMax":36.0,"hMin":24.0,"hMax":36.0,"bloom":"May-June","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Butterflies, bees; drought and deer resistant","seed":"Scarify with sandpaper or soak in warm water overnight; fairly easy to germinate in 1-2 weeks; sow outdoors November-January","url":"https://mowildflowers.net/baptisia-australis--blue-wild-indigo-/"},{"id":"n-indian-paintbrush","latin":"Castilleja coccinea","name":"Indian paintbrush","tight":1.0,"gen":2.77777777777778,"pMin":12.0,"pMax":20.0,"hMin":10.0,"hMax":20.0,"bloom":"April-May","sun":"Full sun to light shade","moisture":"Dry, average or moist","uses":"Meadow plantings; hummingbirds; butterflies","seed":"Fresh seed sown late spring through summer likely germinates and overwinters as basal leaves, blooming the next year; stratification not stated","url":"https://mowildflowers.net/castilleja-coccinea-indian-paintbrush-/"},{"id":"n-indian-tea","latin":"Ceanothus americanus","name":"Indian tea","tight":4.0,"gen":9.0,"pMin":24.0,"pMax":36.0,"hMin":36.0,"hMax":48.0,"bloom":"May-June","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Drought resistant; bees and butterflies; edible; medicinal; page calls it one of Missouri's best shrubs for bees","seed":"Soak seed in near-boiling water 24 hours, mix with damp potting soil and refrigerate about 1 month before germinating","url":"https://mowildflowers.net/ceanothus-americanus--new-jersey-tea-/"},{"id":"n-treleases-larkspur","latin":"Delphinium treleasei","name":"Trelease's larkspur","tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"hMin":24.0,"hMax":36.0,"bloom":"May-June","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Showy flowers; butterflies and bees; deer resistant","seed":"Treatment and sowing time not stated","url":"https://mowildflowers.net/delphinium-treleasei--trelease-s-larkspur-/"},{"id":"n-rough-blazing-star","latin":"Liatris aspera","name":"Rough blazing star","tight":1.0,"gen":1.77777777777778,"pMin":12.0,"pMax":16.0,"hMin":24.0,"hMax":48.0,"bloom":"September (late summer to fall)","sun":"Full sun to light shade","moisture":"Dry to average; needs good drainage","uses":"Cut flowers; pollinators, hummingbirds; birds eat the seed; drought tolerant","seed":"Germinates readily; 4-6 weeks cold-moist stratification helps; sow outdoors November-March","url":"https://mowildflowers.net/liatris-aspera-rough-blazing-star-1/"},{"id":"n-palespike-lobelia","latin":"Lobelia spicata","name":"Palespike lobelia","tight":0.444444444444444,"gen":1.0,"pMin":8.0,"pMax":12.0,"hMin":null,"hMax":36.0,"bloom":"June-July","sun":"Full sun to medium shade","moisture":"Dry to average; tolerates moist soil on occasion","uses":"Hummingbirds, long-tongued bees, butterflies; deer resistant. Cut flowers not stated","seed":"Treatment and sowing time not stated","url":"https://mowildflowers.net/lobelia-spicata-palespike-lobelia-1/"},{"id":"n-wild-bergamot","latin":"Monarda fistulosa","name":"Wild bergamot","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":36.0,"hMax":48.0,"bloom":"June-July","sun":"Full sun to light shade","moisture":"Average","uses":"Pollinators; cut flowers; edible; medicinal; deer avoid it; tolerates drought","seed":"Treatment and sowing time not stated","url":"https://mowildflowers.net/monarda-fistulosa-wild-bergamot-typical-variety/"},{"id":"n-mo-evening-primrose","latin":"Oenothera macrocarpa","name":"MO evening primrose","tight":2.25,"gen":9.0,"pMin":18.0,"pMax":36.0,"hMin":6.0,"hMax":12.0,"bloom":"May-June, occasional flowers into September","sun":"Full sun","moisture":"Dry to average","uses":"Drought tolerant; showy flowers; rock gardens; deer tolerant; pollinated by moths","seed":"Some seed germinates without stratification, but much better with at least 30 days of stratification or outdoor sowing before February","url":"https://mowildflowers.net/oenothera-macrocarpa-missouri-primrose-1/"},{"id":"n-prickly-pear","latin":"Opuntia humifusa","name":"Prickly pear","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":8.0,"hMax":14.0,"bloom":"May-June","sun":"Full sun","moisture":"Dry","uses":"Bees, butterflies; edible pads and fruit; container gardens; deer resistant","seed":"Not stated","url":"https://mowildflowers.net/opuntia-humifusa-eastern-prickly-pear/"},{"id":"n-wild-hyacinth","latin":"Camassia scilloides","name":"Wild hyacinth","tight":0.111111111111111,"gen":0.25,"pMin":4.0,"pMax":6.0,"hMin":15.0,"hMax":30.0,"bloom":"April-May","sun":"Full sun to medium shade","moisture":"Dry to average","uses":"Pollinators; cut flowers; drought tolerant; juglone tolerant; edible (not recommended)","seed":"Seed sown outdoors by mid-January should germinate in April or May; likely needs 1-2 months cold-moist stratification","url":"https://mowildflowers.net/camassia-scilloides--wild-hyacinth-/"},{"id":"n-purple-beardtongue","latin":"Penstemon cobaea","name":"Purple beardtongue","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":18.0,"hMax":30.0,"bloom":"May-June","sun":"Full sun","moisture":"Dry to average; rots if the soil stays too wet","uses":"Nectar source; drought tolerant; deer resistant; butterfly host; bumblebees pollinate; rock gardens","seed":"Not stated","url":"https://mowildflowers.net/penstemon-cobaea-purple-beardtongue-1/"},{"id":"n-slender-mountain-mint","latin":"Pycnanthemum tenuifolium","name":"Slender mountain mint","tight":1.36111111111111,"gen":2.25,"pMin":14.0,"pMax":18.0,"hMin":12.0,"hMax":20.0,"bloom":"July-August","sun":"Full sun","moisture":"Dry, average or moist","uses":"Bees, butterflies; cut flowers; edible (tea, cooking); deer and rabbit resistant; historically medicinal","seed":"May benefit from a brief cold-moist period; sow November-April","url":"https://mowildflowers.net/pycnanthemum-tenuifolium-slender-mountain-mint-1/"},{"id":"n-missouri-coneflower","latin":"R. missouriensis","name":"Missouri coneflower","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":20.0,"hMax":30.0,"bloom":"July-August","sun":"Full sun","moisture":"Dry to average","uses":"Rock gardens; bees, butterflies; cut flowers; deer resistant","seed":"Stratification needs vary by year and some lots are highly dormant; best to winter sow or stratify 2-4 weeks","url":"https://mowildflowers.net/rudbeckia-missouriensis-missouri-coneflower-1/"},{"id":"n-blue-sage","latin":"Salvia azurea","name":"Blue sage","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":36.0,"hMax":60.0,"bloom":"August-September","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Deer and drought resistant; showy flowers; bees, butterflies, hummingbirds. Cut flowers not stated","seed":"Seed is often 60-90% dormant: at least 4-6 weeks cold stratification recommended","url":"https://mowildflowers.net/salvia-azurea-blue-sage-1/"},{"id":"n-gray-goldenrod","latin":"Solidago nemoralis","name":"Gray goldenrod","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":18.0,"hMax":30.0,"bloom":"August-September; can last into November","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Late-season pollinators; deer resistant","seed":"Treatment and sowing time not stated","url":"https://mowildflowers.net/solidago-nemoralis-gray-goldenrod-1/"},{"id":"n-prairie-dropseed","latin":"Sporobolus heterolepis","name":"Prairie dropseed","tight":4.0,"gen":9.0,"pMin":24.0,"pMax":36.0,"hMin":18.0,"hMax":24.0,"bloom":"August-October","sun":"Full sun","moisture":"Dry to average","uses":"Accent plant; rock and container gardens; groundcover; deer resistant","seed":"Usually does not need cold stratification; sow January-May","url":"https://mowildflowers.net/sporobolus-heterolepis-prairie-dropseed/"},{"id":"n-prairie-aster","latin":"S. turbinellum","name":"Prairie aster","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":16.0,"hMax":30.0,"bloom":"August-November","sun":"Full sun to medium shade","moisture":"Dry to average","uses":"Late-season pollinators; bees, butterflies; deer resistant","seed":"Most asters need no long cold-moist stratification; sow December-March or stratify at least 2 weeks","url":"https://mowildflowers.net/symphyotrichum-turbinellum-lavender-aster-1/"},{"id":"n-wild-quinine","latin":"Parthenium integrifolium","name":"Wild quinine","tight":1.77777777777778,"gen":2.77777777777778,"pMin":16.0,"pMax":20.0,"hMin":30.0,"hMax":40.0,"bloom":"June-July","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Drought resistant; medicinal; deer tolerant; bees, beetles, wasps, flies","seed":"Sow November-January; needs at least 6-10 weeks cold-moist stratification","url":"https://mowildflowers.net/parthenium-integrifolium-wild-quinine-1/"},{"id":"n-scurfy-pea","latin":"Pediomelum tenuiflorum","name":"Scurfy pea","tight":1.0,"gen":4.0,"pMin":12.0,"pMax":24.0,"hMin":12.0,"hMax":36.0,"bloom":"April-September","sun":"Full sun to medium shade","moisture":"Dry to average; gravelly, well-drained soil","uses":"Erosion control; drought tolerant; native bees and honeybees","seed":"Winter sow by late January, or soak seed in hot water 24 hours before sowing","url":"https://mowildflowers.net/pediomelum-tenuiflorum-slimflower-scurfpea-1/"},{"id":"n-goats-rue","latin":"Tephrosia virginiana","name":"Goats rue","tight":1.0,"gen":4.0,"pMin":12.0,"pMax":24.0,"hMin":null,"hMax":24.0,"bloom":"May-August","sun":"Full sun to medium shade","moisture":"Dry to average; sandy, acidic soil","uses":"Showy flowers; drought tolerant; medicinal; bees; deer resistant","seed":"About 10 weeks of cold stratification gave good germination; scarifying or a 24-hour hot-water soak may reduce or remove the need","url":"https://mowildflowers.net/tephrosia-virginiana-goats-rue-1/"},{"id":"n-narrowleaf-vervain","latin":"Verbena simplex","name":"Narrowleaf vervain","tight":0.5625,"gen":2.25,"pMin":9.0,"pMax":18.0,"hMin":9.0,"hMax":18.0,"bloom":"May-September","sun":"Full sun to light shade","moisture":"Dry to average","uses":"Bees; skipper butterflies; rock gardens; drought tolerant; deer resistant","seed":"Not stated","url":"https://mowildflowers.net/verbena-simplex-narrowleaf-vervain/"},{"id":"n-soapweed-yucca","latin":"Yucca glauca","name":"Soapweed yucca","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":36.0,"hMax":48.0,"bloom":"May-June","sun":"Full sun","moisture":"Dry to average","uses":"Drought tolerant; deer resistant; evergreen; used in native landscaping","seed":"At least 30-60 days cold-moist stratification helps; sow outdoors late November-January","url":"https://mowildflowers.net/yucca-glauca-soapweed-yucca-1/"},{"id":"n-pale-beardtongue","latin":"Penstemon pallidus","name":"Pale beardtongue","tight":0.444444444444444,"gen":1.0,"pMin":8.0,"pMax":12.0,"hMin":12.0,"hMax":18.0,"bloom":"May-June (sometimes April)","sun":"Full sun to medium shade","moisture":"Dry to average","uses":"Native bees; deer resistant; dry shade","seed":"Winter sow or stratify at least 4 weeks","url":"https://mowildflowers.net/penstemon-pallidus-pale-beardtongue-1/"},{"id":"n-fameflower","latin":"Phemeranthus calycinus","name":"Fameflower","tight":0.111111111111111,"gen":0.25,"pMin":4.0,"pMax":6.0,"hMin":6.0,"hMax":12.0,"bloom":"June-September","sun":"Full sun","moisture":"Dry","uses":"Rock gardens; drought tolerant; container gardens; bees; deer resistant","seed":"Stratification not tested; sow by February or stratify at least 30 days; surface-sow because seed needs light","url":"https://mowildflowers.net/phemeranthus-calycinus-fame-flower-1/"},{"id":"n-downy-phlox","latin":"Phlox pilosa var. pilosa","name":"Downy phlox","tight":1.0,"gen":1.77777777777778,"pMin":12.0,"pMax":16.0,"hMin":12.0,"hMax":18.0,"bloom":"April-June","sun":"Full sun to medium shade","moisture":"Average","uses":"Hummingbirds, butterflies; garden borders","seed":"Not stated","url":"https://mowildflowers.net/phlox-pilosa-downy-phlox/"},{"id":"n-longhead-coneflower","latin":"Ratibida columnifera","name":"Longhead coneflower","tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"hMin":20.0,"hMax":36.0,"bloom":"June-September","sun":"Full sun","moisture":"Dry to average; rocky, well-drained soil best","uses":"Bees, butterflies; long bloom; drought and deer resistant. Cut flowers not stated","seed":"Germinates easily with little or no stratification; sowing time not stated","url":"https://mowildflowers.net/ratibida-columnifera-longhead-coneflower-1/"},{"id":"n-black-eyed-susan","latin":"Rudbeckia hirta","name":"Black-eyed Susan","tight":1.77777777777778,"gen":4.0,"pMin":16.0,"pMax":24.0,"hMin":24.0,"hMax":36.0,"bloom":"June","sun":"Full sun to light shade","moisture":"Average","uses":"Bees, butterflies; drought tolerant; page calls it one of the best for bees","seed":"No stratification needed; sow late November-early April","url":"https://mowildflowers.net/rudbeckia-hirta-blackeyed-susan-1/"},{"id":"n-aromatic-aster","latin":"S. oblongifolium","name":"Aromatic aster","tight":2.25,"gen":6.25,"pMin":18.0,"pMax":30.0,"hMin":12.0,"hMax":36.0,"bloom":"October-November","sun":"Full sun to light shade","moisture":"Dry","uses":"Butterflies, bees, pollinators; drought and deer resistant","seed":"Fairly easy to germinate; stratification not necessary; viability declines after a year or two","url":"https://mowildflowers.net/symphyotrichum-oblongifolium-aromatic-aster-1/"},{"id":"n-purple-coneflower","latin":"Echinacea purpurea","name":"Purple coneflower","tight":2.25,"gen":4.0,"pMin":18.0,"pMax":24.0,"hMin":30.0,"hMax":40.0,"bloom":"June-August (some blooms into October)","sun":"Sun to medium shade","moisture":"Average to moist","uses":"Butterflies, birds, cut flowers","seed":"Likely germinates without stratification; nursery recommends at least 2-4 weeks.","url":"https://mowildflowers.net/echinacea-purpurea-purple-coneflower/"}]};
+/* KC Garden Planner engine: pure arithmetic on the reference tables. No network, no randomness. */
+function makeEngine(DATA) {
+  const EPS = 1e-9;
+  const SEASONS = ['spring', 'summer', 'fall'];
+  const CATS = ['veg', 'herb', 'flower'];
+  const CAT_LABEL = { veg: 'vegetables', herb: 'herbs', flower: 'cut flowers' };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MON = MONTHS.map(m => m.slice(0, 3));
+  const DEFAULTS = {
+    veg: ['tomato', 'pepper', 'lettuce-leaf', 'bean-bush'],
+    herb: ['basil', 'parsley', 'chives', 'thyme'],
+    flower: ['zinnia', 'cosmos', 'sunflower', 'marigold'],
+    native: ['n-black-eyed-susan', 'n-purple-coneflower', 'n-wild-bergamot', 'n-lanceleaf-coreopsis'],
+  };
+  const NOTE = 'Spacing and dates come from Kansas City Community Gardens guides and university extension publications for the Kansas City area. Some spacing values are estimates, and a few crops have no spacing data. Treat the plan as a starting point and check seed packets and your local extension office for your conditions.';
+
+  const NATIVES = DATA.natives.map(n => ({
+    ...n, cat: 'flower', native: true,
+    raised: { tight: n.tight, gen: n.gen, pMin: n.pMin, pMax: n.pMax, rMin: null, rMax: null, assumed: true, mound: false },
+    ground: null,
+    windows: [{ s: null, e: null, season: 'spring', occ: ['spring', 'summer', 'fall'] }],
+  }));
+  const ALL = [...DATA.crops, ...NATIVES];
+  const BY_ID = Object.fromEntries(ALL.map(c => [c.id, c]));
+
+  /* ---------- sliders: integers that always total 100 ---------- */
+  function rebalance(mix, key, value) {
+    const v = Math.max(0, Math.min(100, Math.round(+value || 0)));
+    const others = CATS.filter(k => k !== key);
+    const rest = 100 - v;
+    const a = mix[others[0]], b = mix[others[1]];
+    let na;
+    if (a + b <= 0) na = Math.floor(rest / 2);
+    else na = Math.round(rest * a / (a + b));
+    return { [key]: v, [others[0]]: na, [others[1]]: rest - na };
+  }
+
+  /* ---------- what the checklist offers ---------- */
+  function offered(cat, natives) {
+    if (cat === 'flower' && natives) return [...DATA.crops.filter(c => c.cat === cat), ...NATIVES];
+    return DATA.crops.filter(c => c.cat === cat);
+  }
+  function defaultSelection(mix, natives) {
+    const sel = [];
+    for (const cat of CATS) {
+      if (mix[cat] <= 0) continue;
+      sel.push(...DEFAULTS[cat]);
+      if (cat === 'flower' && natives) sel.push(...DEFAULTS.native);
+    }
+    return sel;
+  }
+  // Only items that are on offer under the current toggle count.
+  function activeItems(state) {
+    const ok = new Set(CATS.flatMap(cat => offered(cat, state.natives).map(c => c.id)));
+    return state.selected.filter(id => ok.has(id)).map(id => BY_ID[id]).filter(Boolean);
+  }
+
+  /* ---------- spacing for the chosen bed type ---------- */
+  function spacing(item, bed) {
+    if (bed === 'ground' && item.ground) return { ...item.ground, groundStated: true };
+    return { ...item.raised, groundStated: false, fallback: bed === 'ground' };
+  }
+  const r = x => (x == null ? '' : (Math.round(x * 10) / 10).toString());
+  function rangeIn(a, b) { return a == null ? '' : (a === b || b == null ? r(a) : r(a) + '–' + r(b)) + ' in'; }
+  function spacingLabel(item, bed) {
+    const s = spacing(item, bed);
+    let t;
+    if (s.mound) t = `KCCG mound layout, ${r(s.tight)}–${r(s.gen)} sq ft per plant`;
+    else {
+      t = rangeIn(s.pMin, s.pMax) + ' apart';
+      if (s.rMin != null) t += ', rows ' + rangeIn(s.rMin, s.rMax);
+      if (s.assumed) t += ' (square spacing assumed)';
+    }
+    if (s.fallback) t += ' · raised-bed spacing; in-ground not stated';
+    return t;
+  }
+
+  /* ---------- fit check ---------- */
+  function allocate(area, members, level) {
+    // Each crop gets at least one plant's room; what is left is split evenly (water-filling).
+    const share = {};
+    let left = members.slice(), A = area;
+    for (;;) {
+      if (!left.length) break;
+      const even = A / left.length;
+      const small = left.filter(m => m.need[level] > even + EPS);
+      if (!small.length) { left.forEach(m => (share[m.key] = even)); break; }
+      small.forEach(m => { share[m.key] = m.need[level]; A -= m.need[level]; });
+      left = left.filter(m => !small.includes(m));
+      if (A < -EPS) { left.forEach(m => (share[m.key] = 0)); break; }
+    }
+    return share;
+  }
+
+  function analyse(state, items) {
+    const usable = Math.max(0, +state.sqft || 0); // easy mode: permanent share is 0
+    const groups = {};
+    for (const season of SEASONS) for (const cat of CATS) {
+      const area = usable * state.mix[cat] / 100;
+      const members = [];
+      for (const it of items) {
+        if (it.cat !== cat) continue;
+        if (!it.windows.some(w => w.occ.includes(season))) continue;
+        const s = spacing(it, state.bed);
+        members.push({ key: it.id, item: it, need: { t: s.tight, g: s.gen } });
+      }
+      const needT = members.reduce((a, m) => a + m.need.t, 0);
+      const needG = members.reduce((a, m) => a + m.need.g, 0);
+      const level = needG <= area + EPS ? 'fits' : needT <= area + EPS ? 'snug' : 'nofit';
+      groups[season + ':' + cat] = { season, cat, area, members, needT, needG, level,
+        share: { t: allocate(area, members, 't'), g: allocate(area, members, 'g') } };
+    }
+    return { usable, groups };
+  }
+
+  const RANK = { fits: 0, snug: 1, nofit: 2 };
+  function overall(groups) {
+    let lv = 'fits';
+    for (const g of Object.values(groups)) if (RANK[g.level] > RANK[lv]) lv = g.level;
+    return lv;
+  }
+
+  function countsFor(item, win, a, bed) {
+    const s = spacing(item, bed);
+    const out = {};
+    for (const lv of ['t', 'g']) {
+      let share = Infinity;
+      for (const season of win.occ) {
+        const g = a.groups[season + ':' + item.cat];
+        if (g) share = Math.min(share, g.share[lv][item.id] ?? 0);
+      }
+      if (!isFinite(share)) share = 0;
+      out[lv] = Math.floor(share / (lv === 't' ? s.tight : s.gen) + 1e-6);
+    }
+    return out;
+  }
+
+  function suggest(state, items, a) {
+    const failing = Object.values(a.groups).filter(g => g.level === 'nofit');
+    const pool = new Map();
+    failing.forEach(g => g.members.forEach(m => pool.set(m.key, m)));
+    const culprits = [...pool.values()].sort((x, y) => y.need.t - x.need.t || x.item.name.localeCompare(y.item.name)).slice(0, 2).map(m => m.item);
+
+    function mixFor(its) {
+      const an = analyse(state, its);
+      for (const lv of ['g', 't']) {
+        const need = {};
+        for (const cat of CATS) {
+          need[cat] = Math.max(0, ...SEASONS.map(s => { const g = an.groups[s + ':' + cat]; return lv === 'g' ? g.needG : g.needT; }));
+        }
+        if (an.usable <= 0) return null;
+        const pct = {};
+        let sum = 0;
+        for (const cat of CATS) { pct[cat] = need[cat] > 0 ? Math.ceil(need[cat] / an.usable * 100 - 1e-6) : 0; sum += pct[cat]; }
+        if (sum > 100) continue;
+        // spread what is left in proportion to the current sliders (largest remainder)
+        const left = 100 - sum;
+        const base = CATS.reduce((x, c) => x + state.mix[c], 0) || 1;
+        const raw = CATS.map(c => left * state.mix[c] / base);
+        const fl = raw.map(Math.floor);
+        let rem = left - fl.reduce((x, y) => x + y, 0);
+        const order = CATS.map((c, i) => i).sort((i, j) => (raw[j] - fl[j]) - (raw[i] - fl[i]) || i - j);
+        for (const i of order) { if (rem <= 0) break; fl[i]++; rem--; }
+        CATS.forEach((c, i) => (pct[c] += fl[i]));
+        const check = analyse({ ...state, mix: pct }, its);
+        if (overall(check.groups) !== 'nofit') return pct;
+      }
+      return null;
+    }
+
+    let its = items.slice();
+    const remove = [];
+    let mix = mixFor(its);
+    while (!mix && its.length) {
+      // drop the crop needing the most room among the failing groups, then try again
+      const an = analyse(state, its);
+      const f = Object.values(an.groups).filter(g => g.level === 'nofit').flatMap(g => g.members);
+      if (!f.length) break;
+      f.sort((x, y) => y.need.t - x.need.t || x.item.name.localeCompare(y.item.name));
+      remove.push(f[0].item);
+      its = its.filter(i => i.id !== f[0].item.id);
+      mix = mixFor(its);
+    }
+    const same = mix && CATS.every(c => mix[c] === state.mix[c]);
+    return { culprits, remove, mix: same ? null : mix };
+  }
+
+  function lc(name) { return name.toLowerCase(); }
+  function listJoin(xs) { return xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  function mixText(m) { return `vegetables ${m.veg}%, herbs ${m.herb}%, flowers ${m.flower}%`; }
+
+  /* ---------- dates ---------- */
+  const md = s => { const [m, d] = s.split('-').map(Number); return new Date(Date.UTC(2026, m - 1, d)); };
+  const fmt = d => MON[d.getUTCMonth()] + ' ' + d.getUTCDate();
+  const addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+
+  /* ---------- month-by-month tasks ---------- */
+  function buildTasks(state, items, a) {
+    const T = [];
+    const sel = new Set(items.map(i => i.id));
+    const has = id => sel.has(id);
+    const name = id => BY_ID[id].name;
+    const add = t => T.push({ optional: false, source: null, detail: '', ...t });
+    const GS = 'KCCG guide sheet';
+    const MU = 'MU Extension';
+
+    // Plant tasks: straight from the Crop Calendar (Digest), so no source flag.
+    for (const it of items) {
+      if (it.native) continue;
+      it.windows.forEach((w, wi) => {
+        const s = md(w.s), e = md(w.e);
+        const c = countsFor(it, w, a, state.bed);
+        add({ month: s.getUTCMonth(), day: s.getUTCDate(), type: 'plant', crop: it.name, id: it.id,
+          title: `Plant ${lc(it.name)}${wi === 1 ? ' (fall planting)' : ''}`,
+          date: `${fmt(s)} – ${fmt(e)}`, counts: c, spacing: spacingLabel(it, state.bed),
+          detail: it.tip || '', tipSource: it.tip ? (it.tipSource === 'MU Extension G6470' || /Johnny/.test(it.tipSource || '') ? it.tipSource : GS) : null,
+          plantedAs: it.plantedAs });
+        // Start indoors 5-7 weeks before the outdoor date (guide-sheet rule)
+        if (['broccoli', 'cabbage', 'cauliflower', 'brussels-sprouts', 'eggplant'].includes(it.id)) {
+          const a1 = addDays(s, -49), a2 = addDays(s, -35);
+          add({ month: a1.getUTCMonth(), day: a1.getUTCDate(), type: 'indoor', crop: it.name, id: it.id,
+            title: `Start ${lc(it.name)} seed indoors${wi === 1 ? ' for fall' : ''}`,
+            date: `${fmt(a1)} – ${fmt(a2)}`, detail: '5 to 7 weeks before the outdoor planting date.', source: GS });
+        }
+      });
+    }
+    if (has('cotton')) add({ month: 2, day: 20, type: 'indoor', crop: 'Cotton', title: 'Start cotton indoors in a 4 in pot',
+      date: 'by Apr 1', detail: 'Transplant outdoors about May 12–15.', source: 'Digest note; KCCG guide sheet' });
+
+    const herbSeed = ['basil', 'chives', 'parsley', 'french-sorrel'].filter(has);
+    if (herbSeed.length) add({ month: 1, day: 1, type: 'indoor', optional: true, crop: 'Herbs',
+      title: `Optional: start ${listJoin(herbSeed.map(id => lc(name(id))))} from seed indoors`, date: 'February',
+      detail: 'Sow at about 60°F, smallest seeds first, and plant out after frost danger is past. Buying transplants is the easier route. Cilantro and dill are sown directly outdoors, not started indoors.', source: MU });
+
+    // Garlic (planted the previous fall)
+    if (has('garlic')) {
+      add({ month: 3, day: 1, type: 'care', crop: 'Garlic', title: 'Fertilize garlic as it sprouts, then every 2 weeks', date: 'April',
+        detail: 'Cut the scapes when they appear. (For garlic planted the previous fall.)', source: GS });
+      add({ month: 5, day: 1, type: 'care', crop: 'Garlic', title: 'Stop watering garlic', date: 'about 2 weeks before harvest', source: GS });
+      add({ month: 5, day: 15, type: 'harvest', crop: 'Garlic', title: 'Harvest garlic', date: 'around mid-June', detail: 'The bed is free for a summer crop after this.', source: GS });
+      add({ month: 11, day: 5, type: 'care', crop: 'Garlic', title: 'Mulch garlic with 4 in of straw', date: 'after a hard freeze', source: GS });
+    }
+    if (has('potato')) add({ month: 3, day: 20, type: 'care', crop: 'Potato', title: 'Mound soil around potato stems',
+      date: 'when plants are 3–4 in tall', detail: 'Repeat 2–3 times as they grow. Harvest when the plants die back.', source: GS });
+    const boltJune = ['arugula', 'spinach', 'pea-green'].filter(has);
+    if (boltJune.length) add({ month: 5, day: 1, type: 'harvest', crop: 'Spring crops',
+      title: `Finish harvesting ${listJoin(boltJune.map(id => lc(name(id))))}`, date: 'before about mid-June',
+      detail: 'They bolt or dry out as the weather heats up.', source: GS });
+    if (has('sweet-potato')) {
+      add({ month: 8, day: 1, type: 'care', crop: 'Sweet potato', title: 'Stop watering sweet potatoes', date: '1–2 weeks before harvest', source: GS });
+      add({ month: 8, day: 15, type: 'harvest', crop: 'Sweet potato', title: 'Harvest sweet potatoes', date: 'mid-Sep – early Oct', detail: 'Before the first frost.', source: GS });
+    }
+    if (has('peanut')) add({ month: 8, day: 15, type: 'harvest', crop: 'Peanut', title: 'Harvest peanuts', date: 'about mid-Sep',
+      detail: 'Can stay in the ground until after the first mild frost. Dry the pulled plants 1–2 weeks.', source: GS });
+
+    // Herbs: winter care, rosemary option
+    const perennialHerbs = ['chives', 'oregano', 'sage', 'thyme', 'french-sorrel'].filter(has);
+    if (perennialHerbs.length) {
+      add({ month: 11, day: 10, type: 'closeout', crop: 'Herbs', title: `Mulch ${listJoin(perennialHerbs.map(id => lc(name(id))))} for winter`,
+        date: 'after the ground freezes', detail: 'About 4 in of loose straw, evergreen boughs or oak leaves over the roots.', source: MU });
+      add({ month: 2, day: 10, type: 'care', crop: 'Herbs', title: 'Pull winter mulch off perennial herbs', date: 'when new growth appears',
+        detail: `For ${listJoin(perennialHerbs.map(id => lc(name(id))))} mulched last winter.`, source: MU });
+    }
+    if (has('oregano')) add({ month: 10, day: 15, type: 'closeout', crop: 'Oregano', title: 'Cut back oregano', date: 'late fall', source: MU });
+    if (has('rosemary')) add({ month: 9, day: 15, type: 'closeout', optional: true, crop: 'Rosemary', title: 'Optional: keep rosemary over winter',
+      date: 'before hard frost', detail: 'Rosemary usually does not survive Kansas City winters, so the plan treats it as an annual. To try, mulch it well or dig it up and move it to a container in a protected spot.', source: "Johnny's; KCCG Digest" });
+
+    // Natives: sources give seed-sowing advice, not planting dates
+    const nat = items.filter(i => i.native);
+    if (nat.length) {
+      add({ month: 3, day: 25, type: 'plant', crop: 'Natives', id: 'natives', title: 'Plant nursery-grown native flowers',
+        date: 'verify timing', natives: nat.map(n => ({ name: n.name, latin: n.latin, counts: countsFor(n, n.windows[0], a, state.bed), spacing: spacingLabel(n, state.bed), bloom: n.bloom })),
+        detail: 'The nursery pages give seed-sowing advice, not planting dates for potted plants. Check with the seller before planting.', source: 'Missouri Wildflowers Nursery' });
+      add({ month: 10, day: 20, type: 'plant', optional: true, crop: 'Natives', title: 'Optional: sow native seed outdoors',
+        date: 'Nov – Feb for most species · verify timing', detail: nat.map(n => `${n.name}: ${n.seed}`).join(' · '), source: 'Missouri Wildflowers Nursery' });
+    }
+
+    // Close-out templates
+    const springOnly = items.filter(i => !i.native && i.windows.some(w => w.season === 'spring' && w.occ.length === 1 && w.occ[0] === 'spring'));
+    if (springOnly.length) add({ month: 5, day: 20, type: 'closeout', crop: 'Beds', title: 'Clear spent spring crops to make room',
+      date: 'as they finish', detail: listJoin(springOnly.map(i => lc(i.name))) + '.' });
+    const perennialish = new Set(['chives', 'oregano', 'sage', 'thyme', 'french-sorrel', 'daisy-perennial', 'dames-rocket', 'parsley', 'rosemary']);
+    const fallAnnuals = items.filter(i => !i.native && !perennialish.has(i.id) && i.windows.some(w => w.occ.includes('fall')));
+    if (fallAnnuals.length) add({ month: 10, day: 25, type: 'closeout', crop: 'Beds', title: 'Clear spent beds for winter',
+      date: 'after frost kills the plants', detail: listJoin(fallAnnuals.map(i => lc(i.name))) + '.' });
+    add({ month: 0, day: 1, type: 'rest', crop: 'Garden', title: 'Rest month: review this plan and get seed and transplants lined up for spring',
+      date: 'January', detail: has('garlic') ? 'Garlic stays under its straw mulch.' : '' });
+
+    const ORDER = { rest: 0, indoor: 1, plant: 2, care: 3, harvest: 4, closeout: 5 };
+    T.sort((x, y) => x.month - y.month || x.day - y.day || ORDER[x.type] - ORDER[y.type] || x.title.localeCompare(y.title));
+    return MONTHS.map((m, i) => ({ name: m, tasks: T.filter(t => t.month === i) }));
+  }
+
+  /* ---------- the whole plan ---------- */
+  function plan(state) {
+    const items = activeItems(state);
+    const a = analyse(state, items);
+    const level = overall(a.groups);
+    let status;
+    if (level === 'fits') status = { level, text: 'Your plan fits your space.' };
+    else if (level === 'snug') status = { level, text: 'Your plan fits, but only if you plant at the closer end of the recommended spacing.' };
+    else {
+      const s = suggest(state, items, a);
+      const names = s.culprits.map(c => lc(c.name));
+      let text = `Your plan doesn't fit your space. ${listJoin(names).replace(/^./, ch => ch.toUpperCase())} ${names.length > 1 ? 'take' : 'takes'} the most room.`;
+      let action = '';
+      if (s.remove.length && s.mix) action = `Try removing ${listJoin(s.remove.map(c => lc(c.name)))} and setting ${mixText(s.mix)}.`;
+      else if (s.remove.length) action = `Try removing ${listJoin(s.remove.map(c => lc(c.name)))}.`;
+      else if (s.mix) action = `Try ${mixText(s.mix)}.`;
+      status = { level, text: text + (action ? ' ' + action : ''), culprits: s.culprits.map(c => c.id),
+        suggestion: action ? { mix: s.mix, remove: s.remove.map(c => c.id) } : null };
+    }
+    const months = buildTasks(state, items, a);
+    const usage = SEASONS.map(season => ({ season, cats: CATS.map(cat => {
+      const g = a.groups[season + ':' + cat];
+      return { cat, area: g.area, needT: g.needT, needG: g.needG, level: g.level, crops: g.members.map(m => m.item.name) };
+    }) }));
+    return { status, months, usage, note: NOTE, usable: a.usable, items: items.map(i => i.id) };
+  }
+
+  function applySuggestion(state, sug) {
+    const next = { ...state, selected: state.selected.filter(id => !(sug.remove || []).includes(id)) };
+    if (sug.mix) next.mix = { ...sug.mix };
+    return next;
+  }
+
+  function planText(state, p) {
+    const L = [];
+    L.push('Kansas City Garden Plan');
+    L.push(`${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'} · ${mixText(state.mix)}`);
+    L.push('', p.status.text, '');
+    for (const m of p.months) {
+      L.push(m.name.toUpperCase());
+      if (!m.tasks.length) L.push('  Nothing scheduled.');
+      for (const t of m.tasks) {
+        let line = `  - ${t.title} (${t.date})`;
+        if (t.counts) line += ` – ${countText(t.counts)}, ${t.spacing}`;
+        if (t.source) line += ` [${t.source}]`;
+        L.push(line);
+        if (t.natives) t.natives.forEach(n => L.push(`      ${n.name}: ${countText(n.counts)}, ${n.spacing}`));
+      }
+      L.push('');
+    }
+    L.push(NOTE);
+    return L.join('\n');
+  }
+  function countText(c) {
+    if (c.t <= 0) return "won't fit";
+    if (c.g <= 0) return `${c.t} plant${c.t > 1 ? 's' : ''} at close spacing only`;
+    if (c.g === c.t) return `${c.t} plant${c.t > 1 ? 's' : ''}`;
+    return `${c.g}–${c.t} plants`;
+  }
+
+  return { plan, rebalance, offered, defaultSelection, spacingLabel, applySuggestion, planText, countText,
+    BY_ID, DEFAULTS, CATS, CAT_LABEL, NOTE, SEASONS };
+}
+if (typeof module !== 'undefined') module.exports = { makeEngine };
+
+{
+const E = makeEngine(DATA);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL = { veg: 'Vegetables', herb: 'Herbs', flower: 'Cut flowers' };
+const SEASON_TXT = { spring: 'Spring', summer: 'Summer', fall: 'Fall', winter: 'Winter' };
+const TYPE_TXT = { plant: 'Plant', indoor: 'Start indoors', care: 'Care', harvest: 'Harvest', closeout: 'Close out', rest: 'Rest' };
+
+let state;
+function fresh() {
+  const s = { sqft: 48, bed: 'raised', mix: { veg: 60, herb: 20, flower: 20 }, natives: false, flowerMode: 'shared' };
+  s.selected = E.defaultSelection(s.mix, false);
+  return s;
+}
+try { const saved = JSON.parse(localStorage.getItem('kcgp-state') || 'null'); state = saved && saved.mix ? saved : fresh(); } catch (e) { state = fresh(); }
+if (!state.flowerMode) {
+const cutIds = new Set(E.offered('flower', false).map(c => c.id));
+if (state.natives && state.mix.flower > 0 && !state.selected.some(id => cutIds.has(id))) state.selected.push(...E.DEFAULTS.flower);
+state.flowerMode = 'shared';
+}
+const save = () => { try { localStorage.setItem('kcgp-state', JSON.stringify(state)); } catch (e) {} };
+
+/* ---- presets ---- */
+$('#presets').innerHTML = [[32, '4 × 8 bed'], [48, '4 × 12 bed'], [100, '10 × 10 plot'], [200, '10 × 20 plot']]
+  .map(([v, t]) => `<button type="button" class="chipbtn" data-sq="${v}">${t} · ${v}</button>`).join('');
+$('#presets').addEventListener('click', e => { const b = e.target.closest('[data-sq]'); if (!b) return; state.sqft = +b.dataset.sq; $('#sqft').value = state.sqft; update(); });
+$('#sqft').addEventListener('input', e => { const v = Math.floor(+e.target.value); state.sqft = v > 0 ? v : 0; update(false); });
+
+/* ---- bed type ---- */
+document.querySelectorAll('[data-bed]').forEach(b => b.addEventListener('click', () => { state.bed = b.dataset.bed; update(); }));
+
+/* ---- sliders ---- */
+$('#sliders').innerHTML = E.CATS.map(c => `<div class="sl"><label for="s-${c}">${LABEL[c]}</label>
+  <input type="range" id="s-${c}" min="0" max="100" step="1" data-cat="${c}"><output id="o-${c}"></output></div>`).join('');
+$('#sliders').addEventListener('input', e => {
+  const cat = e.target.dataset.cat; if (!cat) return;
+  const before = { ...state.mix };
+  state.mix = E.rebalance(state.mix, cat, e.target.value);
+  // Pre-select from the sliders: a group switched on gets its default crops, a group set to 0 is cleared.
+  for (const c of E.CATS) {
+    const ids = E.offered(c, c === 'flower' || state.natives).map(x => x.id);
+    if (before[c] > 0 && state.mix[c] === 0) state.selected = state.selected.filter(id => !ids.includes(id));
+    if (before[c] === 0 && state.mix[c] > 0 && !state.selected.some(id => ids.includes(id))) {
+      state.selected.push(...E.DEFAULTS[c]);
+      if (c === 'flower' && state.natives) state.selected.push(...E.DEFAULTS.native);
+    }
+  }
+  update(true, true);
+});
+$('#natives').addEventListener('change', e => {
+  state.natives = e.target.checked;
+  const nativeIds = new Set(E.offered('flower', true).filter(x => x.native).map(x => x.id));
+  if (state.natives && state.mix.flower > 0 && !state.selected.some(id => nativeIds.has(id))) state.selected.push(...E.DEFAULTS.native);
+  update();
+});
+
+/* ---- checklist ---- */
+function cropCard(it) {
+  const checked = state.selected.includes(it.id) ? 'checked' : '';
+  let sub;
+  if (it.native) sub = `${esc(it.latin)} · blooms ${esc(it.bloom)} · ${esc(it.sun)}`;
+  else sub = it.windows.map(w => SEASON_TXT[w.season]).join(' + ') + ' · ' + esc(E.spacingLabel(it, state.bed).replace(' (square spacing assumed)', '').replace(/ · raised-bed.*/, ''));
+  return `<label class="crop"><input type="checkbox" value="${esc(it.id)}" ${checked}><span><b>${esc(it.name)}</b><small>${sub}</small></span></label>`;
+}
+function renderChecklist() {
+  const html = E.CATS.map(cat => {
+    const items = E.offered(cat, state.natives).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const on = items.filter(i => state.selected.includes(i.id));
+    const off = items.filter(i => !state.selected.includes(i.id));
+    const label = cat === 'flower' ? 'Flowers' : LABEL[cat];
+    const area = Math.round(state.sqft * state.mix[cat] / 100 * 10) / 10;
+    return `<div class="group"><h3>${label} <span>${on.length} picked · ${area} sq ft</span></h3>
+      <div class="grid">${on.map(cropCard).join('') || '<p class="empty">None picked.</p>'}</div>
+      <details class="more"${off.length ? '' : ' hidden'}><summary>Add more ${label.toLowerCase()} (${off.length})</summary><div class="grid">${off.map(cropCard).join('')}</div></details></div>`;
+  }).join('');
+  const open = [...document.querySelectorAll('#checklist details')].map(d => d.open);
+  $('#checklist').innerHTML = html + (state.natives ? '<p class="note">Native species come from the Missouri Botanical Garden list, with specs from Missouri Wildflowers Nursery (central Missouri). Their pages give seed-sowing advice, not planting dates, so native tasks say “verify timing.”</p>' : '');
+  document.querySelectorAll('#checklist details').forEach((d, i) => { if (open[i]) d.open = true; });
+}
+$('#checklist').addEventListener('change', e => {
+  const id = e.target.value; if (!id) return;
+  if (e.target.checked) { if (!state.selected.includes(id)) state.selected.push(id); }
+  else state.selected = state.selected.filter(x => x !== id);
+  update();
+});
+
+/* ---- results ---- */
+function statusHTML(p) {
+  let h = `<p>${esc(p.status.text)}</p>`;
+  if (p.status.level === 'nofit' && p.status.suggestion) h += `<div class="row"><button class="btn primary" type="button" id="applyBtn">Apply suggestion</button></div>`;
+  return h;
+}
+function countLine(c, spacing) { return `<span class="cnt">${esc(E.countText(c))}</span> · ${esc(spacing)}`; }
+function renderResults() {
+  const p = E.plan(state);
+  const st = $('#status'); st.className = 'status ' + p.status.level; st.innerHTML = statusHTML(p);
+  const ab = $('#applyBtn'); if (ab) ab.addEventListener('click', () => { state = E.applySuggestion(state, p.status.suggestion); save(); syncInputs(); renderResults(); });
+  $('#summary').textContent = `${state.sqft} sq ft · ${state.bed === 'ground' ? 'in-ground' : 'raised bed'} · vegetables ${state.mix.veg}%, herbs ${state.mix.herb}%, flowers ${state.mix.flower}% · ${p.items.length} crops`;
+  $('#useTable').innerHTML = '<thead><tr><th>Season</th>' + E.CATS.map(c => `<th>${c === 'flower' ? 'Flowers' : LABEL[c]}</th>`).join('') + '</tr></thead><tbody>' +
+    p.usage.map(u => `<tr><td><b>${SEASON_TXT[u.season]}</b></td>` + u.cats.map(c => {
+      if (!c.crops.length) return `<td class="empty">${c.area ? 'open · ' + fmt1(c.area) + ' sq ft' : '—'}</td>`;
+      const pct = c.area > 0 ? Math.min(100, c.needG / c.area * 100) : 100;
+      return `<td><span class="num">${fmt1(c.needT)}–${fmt1(c.needG)} of ${fmt1(c.area)} sq ft</span><div class="meter${c.level === 'nofit' ? ' over' : ''}"><i style="width:${pct}%"></i></div><small>${esc(c.crops.join(', '))}</small></td>`;
+    }).join('') + '</tr>').join('') + '</tbody>';
+  $('#months').innerHTML = p.months.map(m => `<div class="month"><h3>${m.name}</h3><div>` +
+    (m.tasks.length ? m.tasks.map(taskHTML).join('') : '<p class="empty">Nothing scheduled. Keep up with watering, weeding and picking.</p>') + '</div></div>').join('');
+  $('#gnote').textContent = p.note;
+}
+const fmt1 = x => (Math.round(x * 10) / 10).toString();
+function taskHTML(t) {
+  let h = `<div class="task"><div class="tline"><span class="ttype t-${t.type}">${TYPE_TXT[t.type]}</span><span class="ttitle">${esc(t.title)}</span><span class="tdate">${esc(t.date)}</span>`;
+  if (t.optional) h += '<span class="opt">optional</span>';
+  if (t.source) h += `<span class="src" title="This date or task comes from outside the Seeder's Digest">${esc(t.source)}</span>`;
+  h += '</div>';
+  if (t.counts) h += `<div class="tmeta">${countLine(t.counts, t.spacing)}${t.plantedAs ? ' · ' + esc(t.plantedAs.toLowerCase()) : ''}</div>`;
+  if (t.natives) h += '<ul class="natlist">' + t.natives.map(n => `<li><b>${esc(n.name)}</b> <i>${esc(n.latin)}</i>: ${countLine(n.counts, n.spacing)} · blooms ${esc(n.bloom)}</li>`).join('') + '</ul>';
+  if (t.detail) h += `<div class="tip">${t.type === 'plant' && t.tipSource ? 'Tip: ' : ''}${esc(t.detail)}${t.tipSource ? ` <span class="src">${esc(t.tipSource)}</span>` : ''}</div>`;
+  return h + '</div>';
+}
+$('#copyBtn').addEventListener('click', async () => {
+  const txt = E.planText(state, E.plan(state));
+  try { await navigator.clipboard.writeText(txt); $('#copyMsg').textContent = 'Copied. Paste it into a note or document.'; }
+  catch (e) { $('#copyMsg').textContent = 'Copy was blocked here. Select the plan and copy it by hand.'; }
+});
+
+/* ---- views ---- */
+function show(view) {
+  const res = view === 'plan';
+  $('#inputs').hidden = res; $('#results').hidden = !res; $('#bar').hidden = res;
+  if (res) renderResults();
+  window.scrollTo(0, 0);
+}
+$('#goBtn').addEventListener('click', () => { if (state.sqft <= 0) { $('#sqft').focus(); return; } location.hash = 'plan'; show('plan'); });
+$('#editBtn').addEventListener('click', () => { history.replaceState(null, '', location.pathname + location.search); show('inputs'); });
+window.addEventListener('hashchange', () => show(location.hash === '#plan' ? 'plan' : 'inputs'));
+
+function syncInputs() {
+  $('#sqft').value = state.sqft || '';
+  document.querySelectorAll('[data-bed]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bed === state.bed)));
+  $('#groundNote').hidden = state.bed !== 'ground';
+  for (const c of E.CATS) {
+    $('#s-' + c).value = state.mix[c];
+    $('#o-' + c).innerHTML = `<b>${state.mix[c]}%</b> <small>${fmt1(state.sqft * state.mix[c] / 100)} sq ft</small>`;
+  }
+  $('#mixbar').innerHTML = E.CATS.map(c => `<div class="c-${c}" style="flex-basis:${state.mix[c]}%">${state.mix[c] >= 12 ? (c === 'flower' ? 'Flowers' : LABEL[c]) + ' ' + state.mix[c] + '%' : ''}</div>`).join('');
+  $('#natives').checked = state.natives;
+}
+function update(redrawList = true, fromSlider = false) {
+  save(); syncInputs();
+  if (redrawList) renderChecklist();
+  const live = $('#live');
+  if (state.sqft <= 0) { live.className = 'pill'; live.lastElementChild.textContent = 'Enter your garden size to start.'; return; }
+  const p = E.plan(state);
+  live.className = 'pill ' + p.status.level;
+  live.lastElementChild.textContent = { fits: 'Fits your space', snug: 'Fits at close spacing', nofit: "Doesn't fit yet" }[p.status.level];
+}
+update();
+show(location.hash === '#plan' ? 'plan' : 'inputs');
+}
+</script>
+</body>
+</html>
